@@ -109,7 +109,7 @@ DefaultOam: .res 256 ; sprites data, at $200 conventionally.
 ; works around overloaded indexing/macro-argument comma:
 
 .macro _ I,J,K,L,M,N,O,P ; list of instructions.
-    .if .not .blank({I}) ; up to 8:
+    .if .not .blank({I J K L M N O P}) ; up to 8:
         COMMA I
         _ J,K,L,M,N,O,P
     .endif ; eg: _ pha, txa, pha, tya, pha
