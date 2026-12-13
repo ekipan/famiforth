@@ -31,7 +31,7 @@ o/.dir:
 all: $(O)
 
 run: $(O)  ## try "make run" to load into Mesen. [!]
-	$(MESEN) $< &
+	$(MESEN) $< 2> >(grep -v "^Fontconfig warning" >&2) &
 
 clean:     ## remove o directory.
 	$(RM) -r o
