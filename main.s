@@ -92,6 +92,26 @@ DefaultOam: .res 256 ; sprites data, at $200 conventionally.
 ; $c000-ffff - rom
 ;   nes hardware drivers and forth kernel.
 
+; cart config: https://www.nesdev.org/wiki/Mapper
+MAPPER = 0   ; $smmm: w/ sub. 0 nrom, 1 mmc1, 218 nesmon's
+MIRROR = 0   ; 0/1: horiz/vert, opposite scroll dir
+PROM   = 2   ; $nnn: 16k banks at cpu $8000-bfff, $c000-ffff
+CROM   = 1   ; $nnn: 8k banks on ppu bus
+PWRAM  = 7   ; \ 1=128b .. 7=8k 8=16k 9=32k .. 14=1024k
+PSRAM  = 0   ; | save-ram: battery-backed.
+CWRAM  = 0   ; | work-ram: volatile.
+CSRAM  = 0   ; / prg on cpu, chr on ppu bus
+PERIPH = $23 ; $0-4f: 0 none, 1 joypad, $23 basic keyboard
+
+.segment "NES20" ; https://www.nesdev.org/wiki/NES_2.0
+
+    .byte "NES", $1a, <PROM, <CROM ; 0-5
+    .byte ((MAPPER&$f)<<4) | ((PSRAM+CSRAM>0)<<1) | MIRROR ; 6
+    .byte (MAPPER&$f0) | 8 ; 7: %mmmmffhh fmt nes2.0, hw nes
+    .byte >MAPPER, ((PROM>>4)&$f0)|(>CROM)&$f ; 8-9
+    .byte (PSRAM<<4)|PWRAM, (CSRAM<<4)|CWRAM ; 10-11
+    .byte 0, 0, 0, PERIPH ; 12-15
+
 ; [x] MACROS ------------------------------------------------
 
 .macro COMMA I ; insert a comma before final x or y.
@@ -121,14 +141,6 @@ DefaultOam: .res 256 ; sprites data, at $200 conventionally.
 ; it does break mesen's source view but its disassembly view
 ; has proved wonderfully capable in my debugging.
 
-.segment "NES20" ; https://www.nesdev.org/wiki/NES_2.0
-.byte "NES", $1a, <PROM, <CROM ; 0-5
-.byte ((MAPPER&$f)<<4) | ((PSRAM+CSRAM>0)<<1) | MIRROR ; 6
-.byte (MAPPER&$f0) | 8 ; 7: hw nes, binfmt nes2.0
-.byte >MAPPER, ((PROM>>4)&$f0)|(>CROM)&$f ; 8-9
-.byte (PSRAM<<4)|PWRAM, (CSRAM<<4)|CWRAM ; 10-11
-.byte 0, 0, 0, PERIPH ; 12-15
-; see Makefile for cart config defines.
 
 .code ; [f] FORTH -------------------------------------------
 
