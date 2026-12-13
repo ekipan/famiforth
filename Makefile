@@ -13,17 +13,17 @@ O ?= o/ff.nes  ## rom image:
 LDOPT ?= --dbgfile $@.dbg -Ln $@.lbl -m $@.map
 LDIN ?= nes.ld o/main.o o/font.o
 
-$(O): $(LDIN) | o  ## (default)
-	$(LD65) -o $@ -C $^  $(LDOPT)
+$(O): $(LDIN) o/.dir  ## (default)
+	$(LD65) -o $@ -C $(LDIN) $(LDOPT)
 
 CAOPT ?= -g -l $@.lst
 
-o/%.o: %.s | o
+o/%.o: %.s o/.dir
 	$(CA65) -o $@ $< $(CAOPT)
 
-o:
+o/.dir:
 	# Try "make help" next for some info.
-	mkdir -p $@
+	mkdir -p o; touch o/.dir
 
 #:
 .PHONY: all clean help run ##
