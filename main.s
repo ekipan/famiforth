@@ -69,11 +69,11 @@ CsrRow: .res 1 ; 0-253, except seam rows 30,31,62,63 etc
 
 .bss ; $100-7ff buffers on mainboard ram.
 
-        .res 256 ; hardware stack at $100-1ff.
-VCmds:  .res 256 ; draw commands queue. encodings: [v1].
-KbPrev: .res 9 ; 1 = unheld  \ 72 bits arrays of scanned
-KbHeld: .res 9 ; 1 = held    | keystates, and 72 bits queue
-KbDown: .res 9 ; 1 = pressed / of unhandled press events.
+         .res 256 ; hardware stack at $100-1ff.
+VCmds:   .res 256 ; draw commands queue. encodings: [v1].
+KWasUp:  .res 9 ; \ 72 bits arrays of scanned
+KIsDown: .res 9 ; | keystates, and 72 bits queue
+KPress:  .res 9 ; / of unhandled press events.
 
 .data ; $6000-60ff buffers on cart.
 
@@ -188,9 +188,9 @@ kb_scan: ; 98c/1221c: scan keys, flag stop->beq, rshift->bcc.
     _ lda #6, sta Joy1 ; strobe column 1. wait 50c:
     ; interleave work while waiting for the matrix to settle:
     ; cycle counts:     line accum
-    lda KbHeld,y       ;  4c  4c  \ save previous inverted
+    lda KIsDown,y      ;  4c  4c  \ save previous inverted
     eor #$ff           ;  2c  6c  | scan while we're here.
-    sta KbPrev,y       ;  5c 11c  / 1 = previously unheld.
+    sta KWasUp,y       ;  5c 11c  / 1 = previously unheld.
     _ lda K, asl, asl  ;  7c 18c  %?kkkk?00 <- column 0
     _ asl, and #$f0    ;  4c 22c  %kkkk0000
     sta K              ;  3c 25c
@@ -201,40 +201,40 @@ kb_scan: ; 98c/1221c: scan keys, flag stop->beq, rshift->bcc.
     _ lda K+1, lsr     ;  5c  5c  %0???kkkk <- column 1
     _ and #$0f, ora K  ;  5c 10c  %kkkkkkkk
     eor #$ff           ;  2c 12c  1 = curr held
-    sta KbHeld,y       ;  5c 17c
-    and KbPrev,y       ;  4c 21c  1 = curr held & prev unheld
-    ora KbDown,y       ;  4c 25c  \ add bits
-    sta KbDown,y       ;  5c 30c  / to queue.
+    sta KIsDown,y      ;  5c 17c
+    and KWasUp,y       ;  4c 21c  1 = curr held & prev unheld
+    ora KPress,y       ;  4c 25c  \ add bits
+    sta KPress,y       ;  5c 30c  / to queue.
     _ dey, bmi @done   ;  4c 34c  no more rows?
     _ nop, nop, nop, php, plp ; 13c 47c
     _ bpl @read0       ;  3c 50c
   @done:
-    _ lda KbHeld+8, eor #$ff ; row 0 raw bits.
+    _ lda KIsDown+8, eor #$ff ; row 0 raw bits.
     jmp @flags
 
 ; --- nmi above, main below, mind the scratch! ---
-; y = 8->0 KbDown byte index = scan row,
+; y = 8->0 KPress byte index = scan row,
 ; x = 7->0 that byte's bit index = scan column.
 
 Bitmasks:
     .byte 1, 2, 4, 8, $10, $20, $40, $80
 
-kb_pop_yx: ; clear key y=row x=col from KbDown queue.
-    _ lda Bitmasks x, eor #$ff, and KbDown y, sta KbDown y
+kb_pop_yx: ; clear key y=row x=col from KPress queue.
+    _ lda Bitmasks x, eor #$ff, and KPress y, sta KPress y
     rts
 
 kb_find_yx: ; bpl if y/x = first key of queue, leaves a = 0.
     _ ldy #8, bne @start_rows
-  @next_row: ; y = 8->0 KbDown row index.
+  @next_row: ; y = 8->0 KPress row index.
     _ lda #0, dey, bmi @rts
   @start_rows:
-    _ lda KbDown y, beq @next_row
+    _ lda KPress y, beq @next_row
     ; found a row with a key bit on it.
     _ ldx #7, bne @start_cols
   @next_col: ; x = 7->0 key col index.
     _ dex, bmi @next_row
   @start_cols:
-    _ lda Bitmasks x, and KbDown y, beq @next_col
+    _ lda Bitmasks x, and KPress y, beq @next_col
     _ lda #0 ; found: clear the negative flag.
   @rts:
     rts ; y/x = row/col, bmi if not found.
@@ -267,8 +267,8 @@ ScancodeChars: ;        f1-f8
 kb_char_yx: ; find a = queued character at y/x or 0.
     _ @T = W+0, @Shift = W+1 ; scratch.
     _ lda #0, sta @Shift  ; 0 default scancode.
-    _ lda KbHeld+8, and #2, bne @1 ; rshift row 0 key 1
-    _ lda KbHeld+1, and #1, beq @2 ; lshift row 7 key 0
+    _ lda KIsDown+8, and #2, bne @1 ; rshift row 0 key 1
+    _ lda KIsDown+1, and #1, beq @2 ; lshift row 7 key 0
 @1: _ lda #72, sta @Shift ; 72 shifted scancode offset.
 @2: _ jsr kb_find_yx, bpl @check_char, bmi @rts
   @next_char: ; nonproductive key, clear and find another:
