@@ -288,7 +288,7 @@ kb_poll: ; ( -- c|0 ) take a queued character if available.
     _ ldx @X, lda @Char, jmp push_a
 
 key: ; ( -- c ) wait for a character from the key queue.
-    _ lsr Config, asl Config ; clear b0: activate @full scan.
+    _ lda #$fe, and Config, sta Config ; clear b0: @full scan.
     _ lda #0, sta Mutex, beq @2 ; TODO separate draw/kb mutex?
 @1: _ inx ; drop zero, poll again:
 @2: _ jsr kb_poll
