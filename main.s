@@ -126,7 +126,7 @@ PERIPH = $23 ; $0-4f: 0 none, 1 joypad, $23 basic keyboard
 ; works around overloaded indexing/macro-argument comma:
 
 .macro _ I,J,K,L,M,N,O,P ; list of instructions.
-    .if .not .blank({I J K L M N O P}) ; up to 8:
+    .ifnblank I J K L M N O P ; up to 8:
         COMMA I
         _ J,K,L,M,N,O,P
     .endif ; eg: _ pha, txa, pha, tya, pha
