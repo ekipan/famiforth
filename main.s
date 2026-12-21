@@ -31,9 +31,7 @@ H:           ; / to pass data between words. depth 1: x = $ff.
 ; scratch space:
 V:   .res 3 ; draw scratch.       \ interrupt
 K:   .res 2 ; kb scanner scratch. / routines.
-W:   .res 2 ; \ general forth scratch, with
-Src: .res 2 ; | pointers for y-indexed
-Dst: .res 2 ; / byte transfers.
+W:   .res 6 ; forth scratch i.e. for y-indexed pointers.
 
 ; global configuration [i]:
 Config: .res 1 ; %in?????k custom irq/nmi, kb scan type.
