@@ -17,20 +17,18 @@
 ;   x    parameter stack offset: $e0-ff or 0 (empty).
 ;   y/a  scratch, often: y=[H], a=[L].
 
-.zeropage ; $00-ff system state.
+.zeropage ; $00-ff - system state.
 
-; the parameter stack:
-     .res 32
-L:   .res 32 ; \ push-down, x-indexed, split parameter stack
-H:           ; / to pass data between words. depth 1: x = $ff.
+; the parameter stack and scratch space:
+   .res 32 ; TODO stack depth Makefile parameter?
+L: .res 32 ; \ push-down, x-indexed, split parameter stack
+H:         ; / to pass data between words. depth 1: x = $ff.
+K: .res 3 ; kernel scratch, interrupt routines only!
+W: .res 6 ; forth scratch i.e. for y-indexed pointers.
 ; - splitting prevents x-misalignment, and:
 ; - permits push/pop with a single dex/inx instruction.
 ; - user overflow wraps to free space at end of zeropage.
 ; - shallow underflow damages scratch first:
-
-; scratch space:
-K:   .res 3 ; kernel scrach, interrupt routines only!
-W:   .res 6 ; forth scratch i.e. for y-indexed pointers.
 
 ; global configuration [i]:
 Config: .res 1 ; %in?????k custom irq/nmi, kb scan type.
@@ -64,7 +62,7 @@ CsrRow: .res 1 ; 0-253, except seam rows 30,31,62,63 etc
 ; forth interpreter [f]:
 ; planned: Base, Here, Latest, Pending, InPtr, InEnd.
 
-.bss ; $100-7ff buffers on mainboard ram.
+.bss ; $100-7ff - buffers on mainboard ram.
 
          .res 256 ; hardware stack at $100-1ff.
 VCmds:   .res 256 ; draw commands queue. encodings: [v1].
@@ -72,21 +70,41 @@ KWasUp:  .res 9 ; \ 72 bits arrays of scanned
 KIsDown: .res 9 ; | keystates, and 72 bits queue
 KPress:  .res 9 ; / of unhandled press events.
 
-.data ; $6000-60ff buffers on cart.
+; $2000-401f - hardware registers.
+
+; [v2] https://www.nesdev.org/wiki/PPU_registers
+PpuCtrl =   $2000 ; %n?tbsvyx nmi tall bgpat sprpat vert yxtbl
+PpuMask =   $2001 ; %rgbsbllg dimrgb spr bg leftcol greysc
+PpuStatus = $2002 ; %vzo????? vblank zerohit overflow
+OamAddr =   $2003 ; ppu write offset, nonzero corrupts oam!
+PpuScroll = $2005 ; send x then y \ touch PpuStatus
+PpuAddr =   $2006 ; addrh, addrl  / to reset order latch
+PpuData =   $2007 ; increments by 1 or 32 (PpuCtrl vert)
+OamDma =    $4014 ; (cpu) page to transfer to ppu
+
+; https://www.nesdev.org/wiki/APU#Registers
+DmcFreq =   $4010 ; TODO document.
+
+; https://www.nesdev.org/wiki/Family_BASIC_Keyboard#Hardware_interface
+Joy1 = $4016 ; %?????mcr strobe matrix, select column, reset.
+Joy2 = $4017 ; %???kkkk? 0 = keys held on current row/column.
+; switching Joy1.1 high to low advances to next row.
+
+.data ; $6000-60ff - buffers on cart.
 
 DefaultOam: .res 256 ; sprites data, at $200 conventionally.
 ; user can configure via OamPg to reuse this space.
 
-; $6100-7fff - ram
-;   reserved for scratch to compile user programs into. long
-;   term program storage should be in source form, via forth's
-;   BLOCK mechanism (once implemented), recompiled on-the-fly.
+; $6100-7fff - dictionary ram.
+;   reserved for scratch to compile user programs into.
+;   user program source to be stored in alternate bank
+;   BLOCKs for simplicity and powerdown safety.
 ;
-; $8000-bfff - rom (plans TODO)
+; $8000-bfff - data rom (plans TODO).
 ;   rom dictionary, then blocks of help text, sample code,
 ;   etc. ideally extra banks, copied into $400 buffer.
 ;
-; $c000-ffff - rom
+; $c000-ffff - code rom.
 ;   nes hardware drivers and forth kernel.
 
 ; cart config: https://www.nesdev.org/wiki/Mapper
@@ -123,7 +141,8 @@ PERIPH = $23 ; $0-4f: 0 none, 1 joypad, $23 basic keyboard
     .endif ; eg: COMMA lda $20 x   -> lda $20,x
 .endmacro  ; eg: COMMA sta ($40) y -> sta ($40),y
 
-; works around overloaded indexing/macro-argument comma:
+; allows indexed address modes in a macro argument,
+; working around the overloaded comma:
 
 .macro _ I,J,K,L,M,N,O,P ; list of instructions.
     .ifnblank I J K L M N O P ; up to 8:
@@ -131,13 +150,14 @@ PERIPH = $23 ; $0-4f: 0 none, 1 joypad, $23 basic keyboard
         _ J,K,L,M,N,O,P
     .endif ; eg: _ pha, txa, pha, tya, pha
 .endmacro  ; eg: _ lda $20 x, sta ($40) y, jmp foo
-; rule: loads at start, 0/1 branches at end.
 
-; I very strongly believe code is easier to read if I'm not
-; scrolling up and down, losing context. expect dense code.
-; it does break mesen's source view but its disassembly view
-; has proved wonderfully capable in my debugging.
+; mesen source view breaks but disassembly view works well: it
+; keeps comments and labels. I prefer dense code; less scrolling
+; means I can see more context, but it needs a style rule:
 
+; ****************************************
+; _ rule: loads at start, branches at end.
+; ****************************************
 
 .code ; [f] FORTH -------------------------------------------
 
@@ -158,11 +178,6 @@ wait_50c: nop          ;  2c |  8c
 wait_48c: jsr :+       ; 24c | 32c 30c
         : jsr wait_12c ; 12c | 44c 42c
 wait_12c: rts          ;  6c | 50c 48c 12c
-
-; https://www.nesdev.org/wiki/Family_BASIC_Keyboard#Hardware_interface
-Joy1 = $4016 ; %?????mcr strobe matrix, select column, reset.
-Joy2 = $4017 ; %???kkkk? 0 = keys held on current row/column.
-; switching Joy1.1 high to low advances to next row.
 
 kb_scan: ; 98c/1221c: scan keys, flag stop->beq, rshift->bcc.
     _ lda #5, sta Joy1 ; reset to row 0, wait 12c:
@@ -305,16 +320,6 @@ key: ; ( -- c ) wait for a character from the key queue.
 ; https://github.com/bbbradsmith/NES-ca65-example
 ; /blob/1bb961dcdf317f39460c0c28a13f33a82/example.s#L200-L232
 ; design grown out from this, do refer to it!
-
-; [v2] https://www.nesdev.org/wiki/PPU_registers
-PpuCtrl =   $2000 ; %n?tbsvyx nmi tall bgpat sprpat vert yxtbl
-PpuMask =   $2001 ; %rgbsbllg dimrgb spr bg leftcol greysc
-PpuStatus = $2002 ; %vzo????? vblank zerohit overflow
-OamAddr =   $2003 ; ppu write offset, nonzero corrupts oam!
-PpuScroll = $2005 ; send x then y \ touch PpuStatus
-PpuAddr =   $2006 ; addrh, addrl  / to reset order latch
-PpuData =   $2007 ; increments by 1 or 32 (PpuCtrl vert)
-OamDma =    $4014 ; (cpu) page to transfer to ppu
 
 draw: ; ~2235c left after nmi prologue.
     _ lda #1, sta Mutex ; lock nmi for synch'd draw in main.
@@ -544,8 +549,6 @@ main:
     _ lda #1, jsr scly_add_a, jsr vsync, jmp main
 ; ----- demo stub main -----
 
-DmcFreq = $4010 ; TODO document.
-
 debug: ; jsr here to see the previous stack frame.
     _ lda #0, sta Config ; disable custom irq
     _ brk, nop ; show debugger, then reset:
@@ -554,17 +557,15 @@ reset: ; just powered on, turn off all the things:
     _ lda #$40, ldx #$ff, txs, inx ; stacks, sound, screen:
     _ sta Joy2, stx DmcFreq, stx PpuCtrl, stx PpuMask
     ; TODO init banks?
-    ; wait 2 frames for ppu, init ram in the meantime.
-    ; banging the PpuStatus vblank bit risks a missed frame.
-    ; needed for reset but runtime will track via Frames.
-    bit PpuStatus
-:   _ bit PpuStatus, bpl :- ; first frame
-    ; mitigate stack underflow [i0], sprites offscreen:
-:   _ lda #$fe, sta $100 x, sta $6000 x
+    bit PpuStatus ; nudge ppu, wait 2 frames for warm up:
+:   _ bit PpuStatus, bpl :- ; first frame.
+:   ; clear ram in the free time between frames:
     _ lda #$00, sta $000 x, sta $200 x, sta $300 x
     _ sta $400 x, sta $500 x, sta $600 x, sta $700 x
+    ; mitigate stack underflow [i0], put sprites offscreen:
+    _ lda #$fe, sta $100 x, sta $6000 x
     _ inx, bne :-
-:   _ bit PpuStatus, bpl :- ; second frame
+:   _ bit PpuStatus, bpl :- ; second frame.
     _ jsr page, jmp main ; clear bg, start nmi, start main
 
 .segment "VECTORS"
