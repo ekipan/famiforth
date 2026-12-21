@@ -46,13 +46,16 @@
 ; underscore rule: loads at start, branches at end.
 ; *************************************************
 
-.macro DEF FLAGS, NAME, REST
-    ; assemble an entry into NAMES rom.
-    .local XT ; xt execution token = code address
-    .pushseg  ; nt name token = flags+len field address
-        .segment "NAMES"
-        .byte FLAGS | .strlen(NAME), NAME, <XT, >XT
+.macro ALIAS FLAGS, NAME, XT ; assemble NAMES rom entry.
+    .pushseg         ; xt execution token = code address
+    .segment "NAMES" ; nt name token = flags+len field address
+    .byte FLAGS | .strlen(NAME), NAME, <XT, >XT
     .popseg
+.endmacro
+
+.macro DEF FLAGS, NAME, REST ; assemble NAME for next address.
+    .local XT
+    ALIAS FLAGS, NAME, XT
 XT:
     REST
 .endmacro ; eg: DEF "NOP", 0, nop: rts ; assembles to:
