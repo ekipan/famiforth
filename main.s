@@ -29,8 +29,7 @@ H:           ; / to pass data between words. depth 1: x = $ff.
 ; - shallow underflow damages scratch first:
 
 ; scratch space:
-V:   .res 3 ; draw scratch.       \ interrupt
-K:   .res 2 ; kb scanner scratch. / routines.
+K:   .res 3 ; kernel scrach, interrupt routines only!
 W:   .res 6 ; forth scratch i.e. for y-indexed pointers.
 
 ; global configuration [i]:
@@ -42,7 +41,7 @@ Mutex:  .res 1 ; nonzero: nmi locked, plus draw tally.
 ; a degenerate draw queue eventually tallies Mutex to 128+,
 ; the draw interpreter abandons, nmi recovers [v0].
 
-; video driver [v]:  V VCmds
+; video driver [v]:  K VCmds
 OamPg: .res 1 ; or 0 to use DefaultOam.
 VCtrl: .res 1 ; \ shadow registers [v2] sent next draw.
 VMask: .res 1 ; | VCtrl.7 ignored: nmi is kept enabled.
@@ -317,7 +316,7 @@ PpuAddr =   $2006 ; addrh, addrl  / to reset order latch
 PpuData =   $2007 ; increments by 1 or 32 (PpuCtrl vert)
 OamDma =    $4014 ; (cpu) page to transfer to ppu
 
-draw: ; ~2240c left after nmi prologue.
+draw: ; ~2235c left after nmi prologue.
     _ lda #1, sta Mutex ; lock nmi for synch'd draw in main.
     bit PpuStatus ; reset PpuAddr/PpuScroll write latch.
     ; load sprites:
@@ -327,7 +326,7 @@ draw: ; ~2240c left after nmi prologue.
     _ lda #>DefaultOam
 :   _ ldy #0, sty OamAddr, sta OamDma ; 519c
 :   ; save pstack, interpret draw commands, advance tail:
-    _ txa, pha, ldx VTail, jsr @horiz, stx VTail, pla, tax
+    _ ldx VTail, jsr @horiz, stx VTail
     ; vblank is possibly blown. construct queues carefully!
     ; restore main's configured drawing mode, vblank willing:
     _ lda VCtrl, ora #$80, sta PpuCtrl
@@ -393,7 +392,7 @@ draw: ; ~2240c left after nmi prologue.
   @rts:
     rts
 @send: ; (x)y=len $hh $ll
-    _ @Ptr = V+0, @Len = V+2 ; local scratch names:
+    _ @Ptr = K+0, @Len = K+2 ; local scratch names:
     _ sty @Len, inx
     _ lda VCmds x, sta @Ptr+1, inx
     _ lda VCmds x, sta @Ptr
@@ -517,22 +516,23 @@ RomPalette:
 .code ; [i] INTERRUPTS --------------------------------------
 
 nmi: ; vblank: 2270c deadline to finish drawing
+    _ pha, txa, pha, tya, pha
     _ bit Config, bvc :+ ; default nmi service?
     jmp (Nmi) ; no, custom
-:   _ pha, tya, pha ; subroutines responsible for x.
-    _ lda Mutex, bne :+ ; re-entered?
+:   _ lda Mutex, bne resume ; re-entered?
     inc Frames ; notify main a vblank happened.
     jsr draw   ; store 1 in Mutex and process queue.
     ; TODO poll Joy1? sound?
     jsr kb_scan
     beq reset ; pressed stop? TODO recover instead.
     _ lda #0, sta Mutex ; unlock next frame
-:   _ pla, tay, pla, rti
+resume:
+    _ pla, tay, pla, tax, pla, rti
 
 irq: ; unused, but configurable.
-    _ bit Config, bpl :+
+    _ pha, txa, pha, tya, pha
+    _ bit Config, bpl resume
     jmp (Irq)
-:   rti
 
 ; ----- demo stub main -----
 scly_add_a: ; in +/-16 for correct seam jump.
