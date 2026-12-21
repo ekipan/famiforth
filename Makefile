@@ -11,7 +11,7 @@ MESEN ?= Mesen ## NES emulator with debugging features.
 
 O ?= o/ff.nes  ## rom image:
 LDOPT ?= --dbgfile $@.dbg -Ln $@.lbl -m $@.map
-LDIN ?= nes.ld o/main.o o/font.o o/forth.o
+LDIN ?= nes.ld o/nes.o o/font.o o/forth.o
 
 $(O): $(LDIN) o/.dir  ## (default)
 	$(LD65) -o $@ -C $(LDIN) $(LDOPT)
