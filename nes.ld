@@ -1,4 +1,4 @@
-MEMORY { # metadata, CPU bus, PPU bus:
+MEMORY { # rom file contents and bus addresses:
     HDR: file = %O, start = 0, size = 16, type = ro, fill = yes;
     C00: file = "", start = $0000, size = $0100, type = rw;
     C01: file = "", start = $0100, size = $0700, type = rw;

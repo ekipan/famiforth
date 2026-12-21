@@ -90,22 +90,24 @@ KBCTRL = $4016 ; %?????mcr strobe matrix, select column, reset.
 KBDATA = $4017 ; %???kkkk? 0 = keys held on current row/column.
 ; switching KBCTRL.1 high to low advances to next row.
 
-.data ; $6000-60ff - buffers on cart.
+.data ; $6000-7fff - cart ram.
 
 DefaultOam: .res 256 ; sprites data, at $200 conventionally.
 ; user can configure via OamPg to reuse this space.
 
-; $6100-7fff - dictionary ram.
-;   reserved for scratch to compile user programs into.
-;   user program source to be stored in alternate bank
-;   BLOCKs for simplicity and powerdown safety.
-;
-; $8000-bfff - data rom (plans TODO).
-;   rom dictionary, then blocks of help text, sample code,
-;   etc. ideally extra banks, copied into $400 buffer.
-;
+ColdHere: ; $6100-7fff - dictionary ram.
+; reserved for scratch to compile user programs into.
+; user program source to be stored in alternate bank
+; BLOCKs for simplicity and powerdown safety.
+
+.segment "NAMES"
+
+ColdLatest: ; $8000-bfff - data rom (plans TODO).
+; rom dictionary, then blocks of help text, sample code,
+; etc. ideally extra banks, copied into $400 buffer.
+
 ; $c000-ffff - code rom.
-;   nes hardware drivers and forth kernel.
+; nes hardware drivers and forth kernel.
 
 .segment "NES20" ; in rom file, not loaded in nes memory.
 
