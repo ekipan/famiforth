@@ -2,7 +2,7 @@
 .include "common.s" ; macros and overview.
 
 ; contents: [m] memory map [k] keyboard
-;   [v] video [t] tty [i] interrupts [f] forth
+;   [v] video [t] tty [i] interrupts
 ;
 ; jump around by grepping crossref markers or names:
 ;   /\[v0\]/ /code_label:/ /DataLabel:/ /ConstantName =/
@@ -124,17 +124,6 @@ PERIPH = $23 ; $0-4f: 0 none, 1 joypad, $23 basic keyboard
     .byte >MAPPER, ((PROM>>4)&$f0)|(>CROM)&$f ; 8-9
     .byte (PSRAM<<4)|PWRAM, (CSRAM<<4)|CWRAM ; 10-11
     .byte 0, 0, 0, PERIPH ; 12-15
-
-.code ; [f] FORTH -------------------------------------------
-
-; planned: core.s stack/math/memory, ui.s interpreter/compiler.
-; I promise it's designed in my head I just gotta get hardware
-; i/o first!
-
-push_a:
-    dex
-    ldy #0
-    _ sty H x, sta L x, rts
 
 .code ; [k] KB DRIVER ---------------------------------------
 

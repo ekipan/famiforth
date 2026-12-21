@@ -12,6 +12,7 @@ SEGMENTS { # code and data bytes:
     ZEROPAGE: load = C00, type = zp;
     BSS:      load = C01, type = bss;
     DATA:     load = C60, type = bss;
+    NAMES:    load = C80, type = ro;
     RODATA:   load = C80, type = ro;
     CODE:     load = CC0, type = ro;
     VECTORS:  load = CC0, type = ro, start = $FFF7;

@@ -9,6 +9,13 @@
 ;   core.s - stack, memory, arithmetic.
 ;   interp.s - input, parse, find, execute, compile.
 
+.globalzp L, H, W ; nes.s
+.global debug, reset ; nes.s
+.global page, cr, emit, key ; nes.s
+.global push_a ; forth.s
+
+; MACROS ----------------------------------------------------
+
 .macro COMMA I ; insert a comma before final x or y.
     .local XY
     .define XY .right(1, {I})
@@ -35,6 +42,21 @@
 ; keeps comments and labels. I prefer dense code; less scrolling
 ; means I can see more context, but it needs a style rule:
 
-; ****************************************
-; _ rule: loads at start, branches at end.
-; ****************************************
+; *************************************************
+; underscore rule: loads at start, branches at end.
+; *************************************************
+
+.macro DEF FLAGS, NAME, REST
+    ; assemble an entry into NAMES rom.
+    .local XT ; xt execution token = code address
+    .pushseg  ; nt name token = flags+len field address
+        .segment "NAMES"
+        .byte FLAGS | .strlen(NAME), NAME, <XT, >XT
+    .popseg
+XT:
+    REST
+.endmacro ; eg: DEF "NOP", 0, nop: rts ; assembles to:
+; .segment "NAMES"
+;   .byte 3, "NOP", <nop, >nop
+; .segment "CODE"
+;   nop: rts
