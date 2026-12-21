@@ -19,6 +19,8 @@ o/.dir:
 	# Try "make help" next for some info.
 	mkdir -p o; touch o/.dir
 
+o/forth.o: common.s
+o/nes.o: common.s
 o/%.o: %.s o/.dir
 	$(CA65) -o $@ $(CAOPT)  $<
 
