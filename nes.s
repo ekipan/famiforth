@@ -78,40 +78,57 @@ InPtr: .res 2 ; address of next unparsed character.
 InLen: .res 2 ; length of current input.
 ; planned: Base, Here, Latest, Pending.
 
-.bss ; $100-7ff - buffers on mainboard ram.
+; BUFFERS are all segmented to experiment with layout:
+; $0000-00ff - squeezed into zeropage.
+; $0100-01ff - partially overlapping the hardware stack.
+; $0200-07ff - free mainboard ram.
+; $6000-7fff - cart ram, carved from start of dict space.
+; see nes.ld for layout specifics.
 
-TibLen = 63              ; terminal input buffer
-Tib:     .res TibLen     ; overlapping the hardware
-         .res 256-TibLen ; stack at $100-1ff.
-VCmds:   .res 256 ; draw commands queue. encodings: [v1].
+.segment "OAM"
+.align 256
+DefaultOam: .res 256 ; sprites data, at $200 conventionally.
+; user can configure via OamPg to reuse this space.
+
+.segment "VCMDS"
+.align 256
+VCmds: .res 256 ; draw commands queue. encodings: [v1].
+
+.segment "KB"
 KWasUp:  .res 9 ; \ 72 bits arrays of scanned
 KIsDown: .res 9 ; | keystates, and 72 bits queue
 KPress:  .res 9 ; / of unhandled press events.
 
-; $2000-401f - hardware registers. grep ':=' for quick ref.
+.segment "TIB"
+TibLen = 63
+Tib: .res TibLen ; interpreter's terminal input buffer.
 
-.data ; $6000-7fff - cart ram.
+; HARDWARE REGISTERS:
+; $2000-401f - grep ':=' for quick ref.
 
-DefaultOam: .res 256 ; sprites data, at $200 conventionally.
-; user can configure via OamPg to reuse this space.
+; CARTRIDGE MEMORY:
+; the word names list is disjoint from compiled code:
+;      $6000-ColdHere-1   above buffers reserve.    \
+;   ColdHere-Here-1       compiled code and data.   | ram
+;       Here-Latest-1     unused dictionary space.  |
+;     Latest-ColdLatest-1 \ contiguous names array  /
+; ColdLatest-End          / with pointers to code.  \
+;      End+1-$bfff        help, samples, etc data.  | rom
+;      $c000-$ffff        nes/forth kernel code.    /
+; runtime compiles code, data, and names into cartridge ram.
+; `find` scans names from ram Latest to rom End.
 
-ColdHere: ; $6100-7fff - dictionary ram.
-; reserved for scratch to compile user programs into.
-; user program source to be stored in alternate bank
-; BLOCKs for simplicity and powerdown safety.
+.import __DICT_LOAD__, __NAMES_LOAD__
+ColdHere   = __DICT_LOAD__  ; user code, see table above.
+ColdLatest = __NAMES_LOAD__ ; assembled names at $8000.
 
-.segment "NAMES" ; $8000-.... - dictionary rom.
+.segment "DICT"
+.res 1 ; dummy byte to appease the linker.
 
-; runtime names in cart ram before, then:
-ColdLatest:
-; rom names assembled after.
+; alternate battery-backed prg-ram banks mapped to
+; $6000-7fff for user source long term storage. TODO
 
-.rodata ; $8400-bfff - data rom.
-; blocks of help text, sample code, etc.
-; ideally extra banks, copied into $400 buffer.
-
-.code ; $c000-ffff - code rom.
-; nes hardware drivers and forth kernel.
+.code
 
 ; [k] KB DRIVER ---------------------------------------------
 
@@ -516,11 +533,10 @@ reset: ; just powered on, turn off all the things:
     ; TODO init banks?
     bit PPUSTATUS ; nudge ppu, wait 2 frames for warm up:
 :   _ bit PPUSTATUS, bpl :- ; first frame.
+    _ lda #$00
 :   ; clear ram in the free time between frames:
-    _ lda #$00, sta $000 x, sta $200 x, sta $300 x
+    _ sta $000 x, sta $100 x, sta $200 x, sta $300 x
     _ sta $400 x, sta $500 x, sta $600 x, sta $700 x
-    ; mitigate stack underflow [i0], put sprites offscreen:
-    _ lda #$fe, sta $100 x, sta $6000 x
     _ inx, bne :-
 :   _ bit PPUSTATUS, bpl :- ; second frame.
     jsr page ; clear bg, start nmi, start main
