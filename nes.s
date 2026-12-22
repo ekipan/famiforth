@@ -219,6 +219,7 @@ kb_next_yx = @next_col ; second entrypoint, continuing y/x-1
 
 ; https://www.nesdev.org/wiki/Family_BASIC_Keyboard#Matrix
 ; mesen: en-us->fkb, below: fkb->en-us
+.rodata
 ScancodeChars: ;        f1-f8
     .byte   0, 32,127,  0,0,  0,  0,  0 ; 32=spc 127=del
     .byte   0,  0,'1','2',0, 27,'q',  0 ; 27=esc
@@ -238,6 +239,7 @@ ScancodeChars: ;        f1-f8
     .byte '>','<','P',')',0,'O','L','K'
     .byte '+','?','_','~',0,'@','"',':'
     .byte   0,  0,'|',  0,0, 13,'{','}'
+.code
 
 kb_char_yx: ; find a = queued character at y/x or 0.
     _ @T = W+0, @Shift = W+1 ; scratch.
@@ -486,10 +488,12 @@ page: ; (-) init and clear the screen.
     _ lda #$0a, sta VMask ; bg on, sprites off
     rts
 
+.rodata
 RomPalette:
     .repeat 8
         .byte $0F, $29, $17, $20
     .endrepeat
+.code
 
 ; [i] INTERRUPTS --------------------------------------------
 

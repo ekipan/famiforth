@@ -9,7 +9,7 @@ MESEN ?= Mesen ##  NES emulator with debugging features.
 ## If you have nix, type `nix-shell` to install them.
 #:
 O ?= o/ff.nes         ## rom file name, built from:
-LDIN ?= nes.ld o/nes.o o/font.o o/forth.o ##
+LDIN ?= nes.ld o/forth.o o/nes.o o/font.o ##
 LDOPT ?= --dbgfile $@.dbg -Ln $@.lbl -m $@.map
 CAOPT ?= -g -l $@.lst
 
