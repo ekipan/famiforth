@@ -116,11 +116,14 @@ DEF 0, "LINE", line: ; (-) fill input buffer.
     jsr emit_a
 @wait:
     jsr key_a
-    _ cmp #27, beq @retry ; escape?
-    _ cmp #8, bne @not_bs ; not backspace?
-    _ dec InLen, bmi @empty, bpl @echo ; start of buffer?
-@not_bs:
-    _ cmp #13, bne @store ; not a return?
+    _ cmp #27, beq @retry   ; escape?
+    _ cmp #127, bne @next   ; not a backspace?
+    _ dec InLen, bmi @empty ; start of buffer?
+    _ lda #8, jsr emit_a    ; move cursor back.
+    _ jsr space             ; erase character.
+    _ lda #8, bne @echo     ; move cursor back.
+@next:
+    _ cmp #13, bne @store   ; not a return?
     ; done, fallthrough into:
 
 DEF 0, "SPACE", space: ; (-) type a space.

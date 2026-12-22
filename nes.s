@@ -222,7 +222,7 @@ kb_next_yx = @next_col ; second entrypoint, continuing y/x-1
 ; https://www.nesdev.org/wiki/Family_BASIC_Keyboard#Matrix
 ; mesen: en-us->fkb, below: fkb->en-us
 ScancodeChars: ;        f1-f8
-    .byte   0, 32,  8,  0,0,  0,  0,  0 ; 32=spc 8=bsp
+    .byte   0, 32,127,  0,0,  0,  0,  0 ; 32=spc 127=del
     .byte   0,  0,'1','2',0, 27,'q',  0 ; 27=esc
     .byte 'x','z','e','3',0,'w','s','a'
     .byte 'f','c','5','4',0,'t','r','d'
