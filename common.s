@@ -11,7 +11,7 @@
 
 ; nes.s - refer for full memory map.
 .globalzp L, H, W                ; push-down stack, scratch.
-.globalzp InPtr, InLen, TibLen   ; interpreter variables.
+.globalzp InPtr, InLen, TibCap   ; interpreter variables.
 .global Tib, panic, reset, page  ; nes buffers and
 .global cr, space, emit_a, key_a ; hardware routines.
 

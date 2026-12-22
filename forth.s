@@ -25,9 +25,9 @@ DEF 0, "LITC", litc: ; (-c) fetch byte after caller.
     lda #2 ; one byte value, one byte automatic rts adjust.
 vector_plus_a:
     ; adjust scratch vector to jump back to caller.
-    _ clc, adc W, sta W, bcc @1
+    _ clc, adc W, sta W, bcc :+
     inc W+1
-@1: jmp (W)
+:   jmp (W)
 
 ; eg: _ jsr lit, .word $3456, ...
 DEF 0, "LIT", lit: ; (-n) fetch value after caller.
@@ -74,14 +74,14 @@ DEF 0, "C@", c_fetch: ; (a-c) fetch c from a.
 DEF 0, "2-", two_minus: ; (n-n) subtract 2.
     _ dec L x, bne one_minus, dec H x
 DEF 0, "1-", one_minus: ; (n-n) subtract 1.
-    _ dec L x, bne @1, dec H x
-@1: rts
+    _ dec L x, bne :+, dec H x
+:   rts
 
 DEF 0, "2+", two_plus: ; (n-n) add 2.
     _ inc L x, bne one_plus, inc H x
 DEF 0, "1+", one_plus: ; (n-n) add 1.
-    _ inc L x, bne @1, inc H x
-@1: rts
+    _ inc L x, bne :+, inc H x
+:   rts
 
 DEF 0, "4/", four_div: ; (n-n) signed right shift.
     jsr two_div
@@ -110,7 +110,7 @@ DEF 0, "LINE", line: ; (-) fill input buffer.
     _ ldy #0, sty InLen, sty InLen+1
     jmp @wait
 @store:
-    _ ldy InLen, cpy #TibLen, beq @wait ; buffer full?
+    _ ldy InLen, cpy #TibCap, beq @wait ; buffer full?
     _ sta Tib y, inc InLen
 @echo:
     jsr emit_a

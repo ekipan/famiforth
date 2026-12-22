@@ -100,8 +100,8 @@ KIsDown: .res 9 ; | keystates, and 72 bits queue
 KPress:  .res 9 ; / of unhandled press events.
 
 .segment "TIB"
-TibLen = 63
-Tib: .res TibLen ; interpreter's terminal input buffer.
+TibCap = 63
+Tib: .res TibCap ; interpreter's terminal input buffer.
 
 ; HARDWARE REGISTERS:
 ; $2000-401f - grep ':=' for quick ref.
