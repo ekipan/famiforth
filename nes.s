@@ -508,8 +508,8 @@ irq: ; unused, but configurable.
     _ bit Config, bpl resume
     jmp (Irq)
 
-debug: ; jsr here to see the previous stack frame.
-    _ lda #0, sta Config ; disable custom irq
+panic: ; jsr here to see the previous stack frame.
+    _ pha, lda #0, sta Config, pla ; disable custom irq
     _ brk, nop ; show debugger, then reset:
 reset: ; just powered on, turn off all the things:
     _ sei, cld ; irq, decimal mode
@@ -532,5 +532,5 @@ reset: ; just powered on, turn off all the things:
 .segment "VECTORS"
 
     ; [i0] nes.ld fills space before with nops, then:
-    jmp debug ; underflow returns to $fefe, nop-slides here.
+    jmp panic ; underflow returns to $fefe, nop-slides here.
     .addr nmi, reset, irq

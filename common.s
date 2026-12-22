@@ -5,7 +5,7 @@
 
 ; nes.s
 .globalzp L, H, W, InPtr, InLen, TibLen
-.global Tib, debug, reset
+.global Tib, panic, reset
 .global page, cr, space, emit_a, key_a
 
 ; forth.s
