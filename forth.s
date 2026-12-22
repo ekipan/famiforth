@@ -121,7 +121,11 @@ DEF 0, "LINE", line: ; (-) fill input buffer.
     _ dec InLen, bmi @empty, bpl @echo ; start of buffer?
 @not_bs:
     _ cmp #13, bne @store ; not a return?
-    jmp space
+    ; done, fallthrough into:
+
+DEF 0, "SPACE", space: ; (-) type a space.
+    lda #' '
+    jmp emit_a
 
 abort: ; stub main
     jsr page ; clear bg, start nmi, start main

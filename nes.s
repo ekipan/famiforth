@@ -441,8 +441,6 @@ vaddr_ya:
     _ lda W, clc, adc #$24, jsr vcmd ; vaddrh
     _ lda W+1, jmp vcmd ; vaddrl
 
-space:
-    lda #' '
 emit_a:
     jsr push_a
 rawemit: ; (c-) display a character.
