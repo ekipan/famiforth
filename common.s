@@ -16,7 +16,7 @@
 .global cr, space, emit_a, key_a ; hardware routines.
 
 ; forth.s
-.global push_a, line
+.global push_a, abort
 
 ; MACROS ----------------------------------------------------
 

@@ -539,9 +539,7 @@ reset: ; just powered on, turn off all the things:
     _ sta $400 x, sta $500 x, sta $600 x, sta $700 x
     _ inx, bne :-
 :   _ bit PPUSTATUS, bpl :- ; second frame.
-    jsr page ; clear bg, start nmi, start main
-:   jsr line
-    jmp :-
+    _ jsr abort, jmp panic
 
 .segment "VECTORS"
 

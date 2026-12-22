@@ -122,3 +122,8 @@ DEF 0, "LINE", line: ; (-) fill input buffer.
 @not_bs:
     _ cmp #13, bne @store ; not a return?
     jmp space
+
+abort: ; stub main
+    jsr page ; clear bg, start nmi, start main
+:   jsr line
+    jmp :-
