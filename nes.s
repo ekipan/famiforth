@@ -6,7 +6,7 @@
 ;
 ; jump around by grepping crossref markers or names:
 ;   /\[v0\]/ /code_label:/ /DataLabel:/
-;   /ConstantName =/ /HWREGISTER =/ /CONFIG =/
+;   /ConstantName =/ /HWREGISTER :=/ /CONFIG =/
 
 .segment "NES20" ; in rom file, not loaded in nes memory.
 
@@ -88,26 +88,7 @@ KWasUp:  .res 9 ; \ 72 bits arrays of scanned
 KIsDown: .res 9 ; | keystates, and 72 bits queue
 KPress:  .res 9 ; / of unhandled press events.
 
-; $2000-401f - hardware registers.
-
-; [v2] https://www.nesdev.org/wiki/PPU_registers
-PPUCTRL =   $2000 ; %n?tbsvyx nmi tall bgpat sprpat vert yxtbl
-PPUMASK =   $2001 ; %rgbsbllg dimrgb spr bg leftcol greysc
-PPUSTATUS = $2002 ; %vzo????? vblank zerohit overflow
-OAMADDR =   $2003 ; ppu write offset, nonzero corrupts oam!
-PPUSCROLL = $2005 ; send x then y \ touch PPUSTATUS
-PPUADDR =   $2006 ; addrh, addrl  / to reset order latch
-PPUDATA =   $2007 ; increments by 1 or 32 (PPUCTRL vert)
-OAMDMA =    $4014 ; (cpu) page to transfer to ppu
-
-; https://www.nesdev.org/wiki/APU#Registers
-DMCFREQ =    $4010 ; TODO document.
-APUCOUNTER = $4017
-
-; https://www.nesdev.org/wiki/Family_BASIC_Keyboard#Hardware_interface
-KBCTRL = $4016 ; %?????mcr strobe matrix, select column, reset.
-KBDATA = $4017 ; %???kkkk? 0 = keys held on current row/column.
-; switching KBCTRL.1 high to low advances to next row.
+; $2000-401f - hardware registers. grep ':=' for quick ref.
 
 .data ; $6000-7fff - cart ram.
 
@@ -140,6 +121,11 @@ wait_50c: nop          ;  2c |  8c
 wait_48c: jsr :+       ; 24c | 32c 30c
         : jsr wait_12c ; 12c | 44c 42c
 wait_12c: rts          ;  6c | 50c 48c 12c
+
+; := https://www.nesdev.org/wiki/Family_BASIC_Keyboard#Hardware_interface
+KBCTRL := $4016 ; %?????mcr strobe matrix, select column, reset.
+KBDATA := $4017 ; %???kkkk? 0 = keys held on current row/column.
+; := switching KBCTRL.1 high to low advances to next row.
 
 kb_scan: ; 98c/1221c: scan keys, flag stop->beq, rshift->bcc.
     _ lda #5, sta KBCTRL ; reset to row 0, wait 12c:
@@ -285,6 +271,16 @@ key_a:
 ; https://github.com/bbbradsmith/NES-ca65-example
 ; /blob/1bb961dcdf317f39460c0c28a13f33a82/example.s#L200-L232
 ; design grown out from this, do refer to it!
+
+; [v2] := https://www.nesdev.org/wiki/PPU_registers
+PPUCTRL :=   $2000 ; %n?tbsvyx nmi tall bgpat sprpat vert yxtbl
+PPUMASK :=   $2001 ; %rgbsbllg dimrgb spr bg leftcol greysc
+PPUSTATUS := $2002 ; %vzo????? vblank zerohit overflow
+OAMADDR :=   $2003 ; ppu write offset, nonzero corrupts oam!
+PPUSCROLL := $2005 ; send x then y \ touch PPUSTATUS
+PPUADDR :=   $2006 ; addrh, addrl  / to reset order latch
+PPUDATA :=   $2007 ; increments by 1 or 32 (PPUCTRL vert)
+OAMDMA :=    $4014 ; (cpu) page to transfer to ppu
 
 draw: ; ~2235c left after nmi prologue.
     _ lda #1, sta Mutex ; lock nmi for synch'd draw in main.
@@ -506,13 +502,17 @@ irq: ; unused, but configurable.
     _ bit Config, bpl resume
     jmp (Irq)
 
+; := https://www.nesdev.org/wiki/APU#Registers
+DMCFREQ :=  $4010 ; TODO document.
+APUCOUNT := $4017
+
 panic: ; jsr here to see the previous stack frame.
     _ pha, lda #0, sta Config, pla ; disable custom irq
     _ brk, nop ; show debugger, then reset:
 reset: ; just powered on, turn off all the things:
     _ sei, cld ; irq, decimal mode
     _ lda #$40, ldx #$ff, txs, inx ; stacks, sound, screen:
-    _ sta APUCOUNTER, stx DMCFREQ, stx PPUCTRL, stx PPUMASK
+    _ sta APUCOUNT, stx DMCFREQ, stx PPUCTRL, stx PPUMASK
     ; TODO init banks?
     bit PPUSTATUS ; nudge ppu, wait 2 frames for warm up:
 :   _ bit PPUSTATUS, bpl :- ; first frame.
