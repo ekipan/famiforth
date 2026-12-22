@@ -3,17 +3,17 @@
 
 ; STACK -----------------------------------------------------
 
-DEF 0, "-1", ; ( -- -1 )
+DEF 0, "-1", ; (-n)
 neg_one: _ lda #$ff, tay
 push_ya: _ dex
 put_ya:  _ sty H x, sta L x, rts
 
-DEF 0, "0", ; ( -- 0 )
+DEF 0, "0", ; (-n)
 zero:   _ lda #0
 push_a: _ dex
 put_a:  _ ldy #0, sty H x, sta L x, rts
 
-DEF 0, "1", ; ( -- 1 )
+DEF 0, "1", ; (-n)
 one:    _ lda #1, jmp push_a
 
 ; eg: _ jsr litc, .byte $12, ...

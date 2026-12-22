@@ -7,7 +7,7 @@
 ;   pc   subroutine-threaded, so forth's ip too.
 ;   sp   return stack offset in page 1.
 ;   x    parameter stack offset: $e0-ff or 0 (empty).
-;   y/a  scratch, often: y=[H], a=[L].
+;   y/a  scratch. assume these clobber.
 
 ; nes.s - refer for full memory map.
 .globalzp L, H, W                ; push-down stack, scratch.
@@ -42,9 +42,9 @@
     .endif ; eg: _ pha, txa, pha, tya, pha
 .endmacro  ; eg: _ lda $20 x, sta ($40) y, jmp foo
 
-; mesen source view breaks but disassembly view works well: it
-; keeps comments and labels. I prefer dense code; less scrolling
-; means I can see more context, but it needs a style rule:
+; breaks source view but disassembly view works well.
+; I prefer dense code; less scrolling means I can see
+; more context, but it needs a style rule:
 
 ; *************************************************
 ; underscore rule: loads at start, branches at end.
@@ -62,7 +62,7 @@
     ALIAS FLAGS, NAME, XT
 XT:
     REST
-.endmacro ; eg: DEF "NOP", 0, nop: rts ; assembles to:
+.endmacro ; eg: DEF 0, "NOP", nop: rts ; assembles to:
 ; .segment "NAMES"
 ;   .byte 3, "NOP", <nop, >nop
 ; .segment "CODE"

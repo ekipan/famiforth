@@ -45,11 +45,11 @@ W: .res 6 ; forth scratch i.e. for y-indexed pointers.
 ; - shallow underflow damages scratch first:
 
 ; global configuration [i]:
+Frames: .res 1 ; nmi count, for synching or delaying.
+Mutex:  .res 1 ; nonzero: nmi locked, plus draw tally.
 Config: .res 1 ; %in?????k custom irq/nmi, kb scan type.
 Nmi:    .res 2 ; \ handler routine pointers. set Config
 Irq:    .res 2 ; / to 0 first to update atomically.
-Frames: .res 1 ; nmi count, for synching or delaying.
-Mutex:  .res 1 ; nonzero: nmi locked, plus draw tally.
 ; a degenerate draw queue eventually tallies Mutex to 128+,
 ; the draw interpreter abandons, nmi recovers [v0].
 
@@ -88,7 +88,7 @@ InLen: .res 2 ; length of current input.
 .segment "OAM"
 .align 256
 DefaultOam: .res 256 ; sprites data, at $200 conventionally.
-; user can configure via OamPg to reuse this space.
+; move at runtime w/ OamPg to reuse this space.
 
 .segment "VCMDS"
 .align 256
@@ -108,7 +108,7 @@ Tib: .res TibLen ; interpreter's terminal input buffer.
 
 ; CARTRIDGE MEMORY:
 ; the word names list is disjoint from compiled code:
-;      $6000-ColdHere-1   above buffers reserve.    \
+;      $6000-ColdHere-1   above buffer reserves.    \
 ;   ColdHere-Here-1       compiled code and data.   | ram
 ;       Here-Latest-1     unused dictionary space.  |
 ;     Latest-ColdLatest-1 \ contiguous names array  /
@@ -261,13 +261,13 @@ kb_char_yx: ; find a = queued character at y/x or 0.
 
 ; the forth interface must preserve x = param stack pointer:
 
-kb_poll: ; ( -- c|0 ) take a queued character if available.
+kb_poll: ; (-c) take a queued character, or zero.
     _ @X = W+2, @Char = W+3 ; scratch.
     _ stx @X ; stash pstack.
     _ jsr kb_char_yx, sta @Char, jsr kb_pop_yx
     _ ldx @X, lda @Char, jmp push_a
 
-key: ; ( -- c ) wait for a character from the key queue.
+key: ; (-c) wait for a character from the key queue.
     _ lda #$fe, and Config, sta Config ; clear b0: @full scan.
     _ lda #0, sta Mutex, beq @2 ; TODO separate draw/kb mutex?
 @1: _ inx ; drop zero, poll again:
@@ -407,13 +407,13 @@ VPace =  $a5 ; stop drawing until next frame
 
 ; [t] TTY DRIVER --------------------------------------------
 
-vsync: ; ( -- ) wait for next vblank.
+vsync: ; (-) wait for next vblank.
     _ lda #0, sta Mutex ; TODO stash and restore?
     lda Frames
 :   _ cmp Frames, beq :-
     rts
 
-vcommit: ; ( -- ) send queued draw commands.
+vcommit: ; (-) send queued draw commands.
     _ lda VHead, sta VCommit, rts
 
 vcmd: ; append a byte to the queue.
@@ -426,7 +426,7 @@ vcmd: ; append a byte to the queue.
 ; nw ntb0 -> [ $2000-23ff ][ $2400-27ff ] <- ne ntb1  \ 1k
 ; sw ntb2 -> [ $2800-2bff ][ $2c00-2fff ] <- se ntb3  / each
 ;
-; most carts map nametables 0-3 to the ppu internal 2k,
+; [v3] most carts map nametables 0-3 to the ppu internal 2k,
 ; mirroring either horizontally or vertically. ntb1 and 2 are
 ; contiguous in memory and pair with both configurations.
 
@@ -445,14 +445,14 @@ space:
     lda #' '
 emit_a:
     jsr push_a
-rawemit: ; ( c -- ) display a character.
+rawemit: ; (c-) display a character.
     _ lda CsrCol, cmp #32, bcc :+ ; still on screen?
     jsr cr ; no: go to next line
 :   _ jsr vaddr_csr, inc CsrCol
     _ lda #VPut, jsr vcmd, lda #1, jsr vcmd ; put one
     _ lda L x, inx, jsr vcmd, jmp vcommit   ; character
 
-cr: ; ( -- ) move the cursor to the start of next line.
+cr: ; (-) move the cursor to the start of next line.
     _ lda #VPace, jsr vcmd ; 64b is risky, pace before/after.
     _ lda #$00, sta CsrCol  ; col = 0, increment row:
     _ ldy CsrRow, jsr @iny, sty CsrRow, jsr @clear ; and clear.
@@ -469,7 +469,7 @@ cr: ; ( -- ) move the cursor to the start of next line.
     _ lda #32, jsr vcmd    ; an entire row
     _ lda #' ', jmp vcmd   ; with spaces
 
-page: ; ( -- ) init and clear the screen.
+page: ; (-) init and clear the screen.
     ; called on reset, must enable nmi directly! but *also*
     ; must be callable during normal interpreter use. ~0.6f.
     _ lda #1, sta Mutex ; lock nmi if it's running.
@@ -482,7 +482,7 @@ page: ; ( -- ) init and clear the screen.
     ; set the palette:
     _ lda #$3f, ldy #0, bit PPUSTATUS, sta PPUADDR, sty PPUADDR
 :   _ lda RomPalette y, sta PPUDATA, iny, cpy #32, bne :-
-    ; clear nametables 1 and 2, see illustration below:
+    ; clear nametables 1 and 2, see illustration [v3]:
     _ stx W ; save pstack
     _ ldy #$24, lda #0, bit PPUSTATUS, sty PPUADDR, sta PPUADDR
     _ ldy #$08, ldx #0
@@ -509,8 +509,8 @@ nmi: ; vblank: 2270c deadline to finish drawing
     jsr draw   ; store 1 in Mutex and process queue.
     ; TODO poll Joy1? sound?
     jsr kb_scan
-    beq reset ; pressed stop? TODO recover instead.
-    _ lda #0, sta Mutex ; unlock next frame
+    beq reset  ; pressed stop? TODO recover instead.
+    _ lda #0, sta Mutex ; unlock next frame.
 resume:
     _ pla, tay, pla, tax, pla, rti
 
@@ -528,7 +528,7 @@ panic: ; jsr here to see the previous stack frame.
     _ brk, nop ; show debugger, then reset:
 reset: ; just powered on, turn off all the things:
     _ sei, cld ; irq, decimal mode
-    _ lda #$40, ldx #$ff, txs, inx ; stacks, sound, screen:
+    _ lda #$40, ldx #$ff, txs, inx ; stacks. sound, screen:
     _ sta APUCOUNT, stx DMCFREQ, stx PPUCTRL, stx PPUMASK
     ; TODO init banks?
     bit PPUSTATUS ; nudge ppu, wait 2 frames for warm up:
@@ -545,6 +545,5 @@ reset: ; just powered on, turn off all the things:
 
 .segment "VECTORS"
 
-    ; [i0] nes.ld fills space before with nops, then:
-    jmp panic ; underflow returns to $fefe, nop-slides here.
+    jmp panic ; a wayward pc could nop-slide here.
     .addr nmi, reset, irq
