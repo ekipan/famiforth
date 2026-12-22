@@ -480,7 +480,7 @@ page: ; (-) init and clear the screen.
     ; clear nametables 1 and 2, see illustration [v3]:
     _ stx W ; save pstack
     _ ldy #$24, lda #0, bit PPUSTATUS, sty PPUADDR, sta PPUADDR
-    _ ldy #$08, ldx #0
+    _ ldy #$08, ldx #0, lda #' '
 :   sta PPUDATA
     _ inx, bne :- ; 256 bytes
     _ dey, bne :- ; 8 pages = ntb1/2
