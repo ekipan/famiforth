@@ -1,7 +1,20 @@
 
 .include "common.s" ; macros and overview.
 
-; LITERALS --------------------------------------------------
+; STACK -----------------------------------------------------
+
+DEF 0, "-1", ; ( -- -1 )
+neg_one: _ lda #$ff, tay
+push_ya: _ dex
+put_ya:  _ sty H x, sta L x, rts
+
+DEF 0, "0", ; ( -- 0 )
+zero:   _ lda #0
+push_a: _ dex
+put_a:  _ ldy #0, sty H x, sta L x, rts
+
+DEF 0, "1", ; ( -- 1 )
+one:    _ lda #1, jmp push_a
 
 ; eg: _ jsr litc, .byte $12, ...
 DEF 0, "LITC", litc: ; (-c) fetch byte after caller.
@@ -25,20 +38,6 @@ DEF 0, "LIT", lit: ; (-n) fetch value after caller.
     _ iny,    lda (W) y, sta H x
     _ lda #3, jmp vector_plus_a
     ; TODO measure lit/litc more common, inline tail.
-
-DEF 0, "-1", neg_one: ; ( -- -1 )
-    _ lda #$ff, tay
-push_ya:
-    dex
-put_ya:
-    _ sty H x, sta L x, rts
-
-DEF 0, "0", zero: ; ( -- 0 )
-    lda #0
-push_a:
-    dex
-put_a:
-    _ ldy #0, sty H x, sta L x, rts
 
 ; FETCH/STORE -----------------------------------------------
 
