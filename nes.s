@@ -8,6 +8,27 @@
 ;   /\[v0\]/ /code_label:/ /DataLabel:/
 ;   /ConstantName =/ /HWREGISTER =/ /CONFIG =/
 
+.segment "NES20" ; in rom file, not loaded in nes memory.
+
+; cart config: https://www.nesdev.org/wiki/Mapper
+MAPPER =  0 ; $smmm: w/ sub. 0 nrom, 1 mmc1, 218 nesmon's
+MIRROR =  0 ; 0/1: horiz/vert, opposite scroll dir
+PROM =    2 ; $nnn: 16k banks at cpu $8000-bfff, $c000-ffff
+CROM =    1 ; $nnn: 8k banks on ppu bus
+PWRAM =   7 ; \ 1=128b .. 7=8k 8=16k 9=32k .. 14=1024k
+PSRAM =   0 ; | save-ram: battery-backed.
+CWRAM =   0 ; | work-ram: volatile.
+CSRAM =   0 ; / prg on cpu, chr on ppu bus
+PERIPH = 35 ; $0-4f: 0 none, 1 joypad, 35 basic keyboard
+
+    ; https://www.nesdev.org/wiki/NES_2.0
+    .byte "NES", $1a, <PROM, <CROM ; 0-5
+    .byte ((MAPPER&$f)<<4) | ((PSRAM+CSRAM>0)<<1) | MIRROR ; 6
+    .byte (MAPPER&$f0) | 8 ; 7: %mmmmffhh fmt nes2.0, hw nes
+    .byte >MAPPER, ((PROM>>4)&$f0)|(>CROM)&$f ; 8-9
+    .byte (PSRAM<<4)|PWRAM, (CSRAM<<4)|CWRAM ; 10-11
+    .byte 0, 0, 0, PERIPH ; 12-15
+
 ; [m] MEMORY MAP --------------------------------------------
 
 ; registers:
@@ -110,31 +131,10 @@ ColdLatest: ; $8000-bfff - data rom (plans TODO).
 ; rom dictionary, then blocks of help text, sample code,
 ; etc. ideally extra banks, copied into $400 buffer.
 
-; $c000-ffff - code rom.
+.code ; $c000-ffff - code rom.
 ; nes hardware drivers and forth kernel.
 
-.segment "NES20" ; in rom file, not loaded in nes memory.
-
-; cart config: https://www.nesdev.org/wiki/Mapper
-MAPPER = 0   ; $smmm: w/ sub. 0 nrom, 1 mmc1, 218 nesmon's
-MIRROR = 0   ; 0/1: horiz/vert, opposite scroll dir
-PROM   = 2   ; $nnn: 16k banks at cpu $8000-bfff, $c000-ffff
-CROM   = 1   ; $nnn: 8k banks on ppu bus
-PWRAM  = 7   ; \ 1=128b .. 7=8k 8=16k 9=32k .. 14=1024k
-PSRAM  = 0   ; | save-ram: battery-backed.
-CWRAM  = 0   ; | work-ram: volatile.
-CSRAM  = 0   ; / prg on cpu, chr on ppu bus
-PERIPH = $23 ; $0-4f: 0 none, 1 joypad, $23 basic keyboard
-
-    ; https://www.nesdev.org/wiki/NES_2.0
-    .byte "NES", $1a, <PROM, <CROM ; 0-5
-    .byte ((MAPPER&$f)<<4) | ((PSRAM+CSRAM>0)<<1) | MIRROR ; 6
-    .byte (MAPPER&$f0) | 8 ; 7: %mmmmffhh fmt nes2.0, hw nes
-    .byte >MAPPER, ((PROM>>4)&$f0)|(>CROM)&$f ; 8-9
-    .byte (PSRAM<<4)|PWRAM, (CSRAM<<4)|CWRAM ; 10-11
-    .byte 0, 0, 0, PERIPH ; 12-15
-
-.code ; [k] KB DRIVER ---------------------------------------
+; [k] KB DRIVER ---------------------------------------------
 
 ;            cycles per line | cumulative
 ;         jsr wait_XXc ;  6c |  6c  6c  6c <- jsr entry cost
@@ -277,7 +277,7 @@ key: ; ( -- c ) wait for a character from the key queue.
 key_a:
     _ jsr key, lda L x, inx, rts
 
-.code ; [v] VIDEO DRIVER ------------------------------------
+; [v] VIDEO DRIVER ------------------------------------------
 
 ; https://www.nesdev.org/wiki/PPU
 ; the picture processing unit rejects i/o while drawing the
@@ -394,7 +394,7 @@ VPace =  $a5 ; stop drawing until next frame
 
 ; TODO more high-level words to push commands.
 
-.code ; [t] TTY DRIVER --------------------------------------
+; [t] TTY DRIVER --------------------------------------------
 
 vsync: ; ( -- ) wait for next vblank.
     _ lda #0, sta Mutex ; TODO stash and restore?
@@ -487,7 +487,7 @@ RomPalette:
         .byte $0F, $29, $17, $20
     .endrepeat
 
-.code ; [i] INTERRUPTS --------------------------------------
+; [i] INTERRUPTS --------------------------------------------
 
 nmi: ; vblank: 2270c deadline to finish drawing
     _ pha, txa, pha, tya, pha
