@@ -300,7 +300,6 @@ PPUDATA :=   $2007 ; increments by 1 or 32 (PPUCTRL vert)
 OAMDMA :=    $4014 ; (cpu) page to transfer to ppu
 
 draw: ; ~2235c left after nmi prologue.
-    _ lda #1, sta Mutex ; lock nmi for synch'd draw in main.
     bit PPUSTATUS ; reset PPUADDR/PPUSCROLL write latch.
     ; load sprites:
     _ lda VMask, sta PPUMASK ; bg/sprites on/off
@@ -317,8 +316,6 @@ draw: ; ~2235c left after nmi prologue.
     bit PPUSTATUS
     _ lda VSclX, sta PPUSCROLL ; shares PPUADDR register,
     _ lda VSclY, sta PPUSCROLL ; must set *after* draw.
-    ; restore invariant: caller can unlock with dec Mutex.
-    _ lda #1, sta Mutex ; remove command tally.
     rts
 
 ; interpreter loop inlined into most common command set_addr,
@@ -503,8 +500,9 @@ nmi: ; vblank: 2270c deadline to finish drawing
     _ bit Config, bvc :+ ; default nmi service?
     jmp (Nmi) ; no, custom
 :   _ lda Mutex, bne resume ; re-entered?
+    inc Mutex  ; prevent next re-entry.
     inc Frames ; notify main a vblank happened.
-    jsr draw   ; store 1 in Mutex and process queue.
+    jsr draw   ; process queue.
     ; TODO poll Joy1? sound?
     jsr kb_scan
     beq reset  ; pressed stop? TODO recover instead.
