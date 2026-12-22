@@ -16,9 +16,9 @@ MIRROR =  0 ; 0/1: horiz/vert, opposite scroll dir
 PROM =    2 ; $nnn: 16k banks at cpu $8000-bfff, $c000-ffff
 CROM =    1 ; $nnn: 8k banks on ppu bus
 PWRAM =   7 ; \ 1=128b .. 7=8k 8=16k 9=32k .. 14=1024k
-PSRAM =   0 ; | save-ram: battery-backed.
+PSRAM =   0 ; | prg on cpu, chr on ppu bus
 CWRAM =   0 ; | work-ram: volatile.
-CSRAM =   0 ; / prg on cpu, chr on ppu bus
+CSRAM =   0 ; / save-ram: battery-backed.
 PERIPH = 35 ; $0-4f: 0 none, 1 joypad, 35 basic keyboard
 
     ; https://www.nesdev.org/wiki/NES_2.0
