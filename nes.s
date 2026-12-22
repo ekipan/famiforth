@@ -80,7 +80,7 @@ InLen: .res 2 ; length of current input.
 
 .bss ; $100-7ff - buffers on mainboard ram.
 
-TibLen = 64              ; terminal input buffer
+TibLen = 63              ; terminal input buffer
 Tib:     .res TibLen     ; overlapping the hardware
          .res 256-TibLen ; stack at $100-1ff.
 VCmds:   .res 256 ; draw commands queue. encodings: [v1].

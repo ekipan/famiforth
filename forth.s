@@ -108,20 +108,18 @@ DEF 0, "LINE", line: ; (-) fill input buffer.
 @retry:
     jsr cr ; move to next line.
 @empty:
-    ldy #0 ; y = input length, only supports up to 127.
+    _ ldy #0, sty InLen, sty InLen+1
     jmp @wait
 @store:
-    _ cpy #TibLen-1, beq @wait ; buffer full?
-    sta Tib,y
-    iny
+    _ ldy InLen, cpy #TibLen, beq @wait ; buffer full?
+    _ sta Tib y, inc InLen
 @echo:
     jsr emit_a
 @wait:
     jsr key_a
     _ cmp #27, beq @retry ; escape?
-    _ cmp #127, bne @not_bs ; not backspace?
-    _ dey, bmi @empty, bpl @echo ; start of buffer?
+    _ cmp #8, bne @not_bs ; not backspace?
+    _ dec InLen, bmi @empty, bpl @echo ; start of buffer?
 @not_bs:
     _ cmp #13, bne @store ; not a return?
-    _ sty InLen, ldy #0, sty InLen+1
     jmp space
