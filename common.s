@@ -3,16 +3,13 @@
 ; a goal is to port <https://github.com/ekipan/sss> to it.
 ; lots of TODO design tradeoffs to consider.
 
-; plan:
-;   nes.s - kb, screen drivers, key emit page etc.
-;     see inside for full memory map.
-;   core.s - stack, memory, arithmetic.
-;   interp.s - input, parse, find, execute, compile.
+; nes.s
+.globalzp L, H, W, InPtr, InLen, TibLen
+.global Tib, debug, reset
+.global page, cr, space, emit_a, key_a
 
-.globalzp L, H, W ; nes.s
-.global debug, reset ; nes.s
-.global page, cr, emit, key ; nes.s
-.global push_a ; forth.s
+; forth.s
+.global push_a, line
 
 ; MACROS ----------------------------------------------------
 

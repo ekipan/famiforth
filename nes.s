@@ -59,11 +59,15 @@ CsrRow: .res 1 ; 0-253, except seam rows 30,31,62,63 etc
 ; TODO reconsider design, might fix CsrRow in 0-59 instead.
 
 ; forth interpreter [f]:
-; planned: Base, Here, Latest, Pending, InPtr, InEnd.
+InPtr: .res 2 ; address of next unparsed character.
+InLen: .res 2 ; length of current input.
+; planned: Base, Here, Latest, Pending.
 
 .bss ; $100-7ff - buffers on mainboard ram.
 
-         .res 256 ; hardware stack at $100-1ff.
+TibLen = 64              ; terminal input buffer
+Tib:     .res TibLen     ; overlapping the hardware
+         .res 256-TibLen ; stack at $100-1ff.
 VCmds:   .res 256 ; draw commands queue. encodings: [v1].
 KWasUp:  .res 9 ; \ 72 bits arrays of scanned
 KIsDown: .res 9 ; | keystates, and 72 bits queue
@@ -232,7 +236,7 @@ ScancodeChars: ;        f1-f8
     .byte 'F','C','%','$',0,'T','R','D'
     .byte 'B','V','&','^',0,'Y','G','H'
     .byte 'M','N','(','*',0,'I','U','J'
-    .byte '<','>','P',')',0,'O','L','K'
+    .byte '>','<','P',')',0,'O','L','K'
     .byte '+','?','_','~',0,'@','"',':'
     .byte   0,  0,'|',  0,0, 13,'{','}'
 
@@ -269,6 +273,9 @@ key: ; ( -- c ) wait for a character from the key queue.
 @2: _ jsr kb_poll
     _ lda L x, beq @1
     _ rts
+
+key_a:
+    _ jsr key, lda L x, inx, rts
 
 .code ; [v] VIDEO DRIVER ------------------------------------
 
@@ -423,6 +430,10 @@ vaddr_ya:
     _ lda W, clc, adc #$24, jsr vcmd ; vaddrh
     _ lda W+1, jmp vcmd ; vaddrl
 
+space:
+    lda #' '
+emit_a:
+    jsr push_a
 rawemit: ; ( c -- ) display a character.
     _ lda CsrCol, cmp #32, bcc :+ ; still on screen?
     jsr cr ; no: go to next line
@@ -453,11 +464,9 @@ page: ; ( -- ) init and clear the screen.
     _ lda #1, sta Mutex ; lock nmi if it's running.
     _ lda #0, sta Config, sta VMask, sta CsrRow, sta CsrCol
     _ sta VCommit, sta VTail, sta VHead ; delete the queue
-    ; scroll cursor in from the bottom of ntb2:
-    _ lda #$f8, sta VSclX ; 1 col left  \ overscan
-    _ lda #$18, sta VSclY ; 3 rows down / blue area.
+    _ lda #0, sta VSclX, sta VSclY
     ; https://www.nesdev.org/wiki/Overscan
-    _ lda #$82, sta VCtrl, sta PPUCTRL ; enable nmi, ntb2.
+    _ lda #$81, sta VCtrl, sta PPUCTRL ; enable nmi, ntb1.
     jsr vsync ; also frees the Mutex.
     ; set the palette:
     _ lda #$3f, ldy #0, bit PPUSTATUS, sta PPUADDR, sty PPUADDR
@@ -466,7 +475,7 @@ page: ; ( -- ) init and clear the screen.
     _ stx W ; save pstack
     _ ldy #$24, lda #0, bit PPUSTATUS, sty PPUADDR, sta PPUADDR
     _ ldy #$08, ldx #0
-:   stx PPUDATA ; TODO test pattern: stx, clear: sta
+:   sta PPUDATA
     _ inx, bne :- ; 256 bytes
     _ dey, bne :- ; 8 pages = ntb1/2
     _ ldx W ; restore pstack
@@ -499,16 +508,6 @@ irq: ; unused, but configurable.
     _ bit Config, bpl resume
     jmp (Irq)
 
-; ----- demo stub main -----
-scly_add_a: ; in +/-16 for correct seam jump.
-    _ clc, adc VSclY, tay, cmp #$f0, bcc :+ ; in-screen?
-    _ sbc #$f0, tay ; jump over attrtable
-    _ lda #2, eor VCtrl, sta VCtrl ; flip ntbl, data race 3c:
-:   _ sty VSclY, rts
-main:
-    _ lda #1, jsr scly_add_a, jsr vsync, jmp main
-; ----- demo stub main -----
-
 debug: ; jsr here to see the previous stack frame.
     _ lda #0, sta Config ; disable custom irq
     _ brk, nop ; show debugger, then reset:
@@ -526,7 +525,9 @@ reset: ; just powered on, turn off all the things:
     _ lda #$fe, sta $100 x, sta $6000 x
     _ inx, bne :-
 :   _ bit PPUSTATUS, bpl :- ; second frame.
-    _ jsr page, jmp main ; clear bg, start nmi, start main
+    jsr page ; clear bg, start nmi, start main
+:   jsr line
+    jmp :-
 
 .segment "VECTORS"
 

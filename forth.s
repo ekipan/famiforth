@@ -100,3 +100,28 @@ DEF 0, "+", plus: ; (nn-n) addition.
     _ lda L+0 x, adc L+1 x, sta L+1 x
     _ lda H+0 x, adc H+1 x, sta H+1 x
     _ inx, rts
+
+; INPUT/OUTPUT ----------------------------------------------
+
+DEF 0, "LINE", line: ; (-) fill input buffer.
+    _ lda #<Tib, sta InPtr, lda #>Tib, sta InPtr+1
+@retry:
+    jsr cr ; move to next line.
+@empty:
+    ldy #0 ; y = input length, only supports up to 127.
+    jmp @wait
+@store:
+    _ cpy #TibLen-1, beq @wait ; buffer full?
+    sta Tib,y
+    iny
+@echo:
+    jsr emit_a
+@wait:
+    jsr key_a
+    _ cmp #27, beq @retry ; escape?
+    _ cmp #127, bne @not_bs ; not backspace?
+    _ dey, bmi @empty, bpl @echo ; start of buffer?
+@not_bs:
+    _ cmp #13, bne @store ; not a return?
+    _ sty InLen, ldy #0, sty InLen+1
+    jmp space
