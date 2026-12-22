@@ -3,10 +3,17 @@
 ; a goal is to port <https://github.com/ekipan/sss> to it.
 ; lots of TODO design tradeoffs to consider.
 
-; nes.s
-.globalzp L, H, W, InPtr, InLen, TibLen
-.global Tib, panic, reset
-.global page, cr, space, emit_a, key_a
+; registers:
+;   pc   subroutine-threaded, so forth's ip too.
+;   sp   return stack offset in page 1.
+;   x    parameter stack offset: $e0-ff or 0 (empty).
+;   y/a  scratch, often: y=[H], a=[L].
+
+; nes.s - refer for full memory map.
+.globalzp L, H, W                ; push-down stack, scratch.
+.globalzp InPtr, InLen, TibLen   ; interpreter variables.
+.global Tib, panic, reset, page  ; nes buffers and
+.global cr, space, emit_a, key_a ; hardware routines.
 
 ; forth.s
 .global push_a, line

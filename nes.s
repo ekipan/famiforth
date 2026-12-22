@@ -31,12 +31,6 @@ PERIPH = 35 ; $0-4f: 0 none, 1 joypad, 35 basic keyboard
 
 ; [m] MEMORY MAP --------------------------------------------
 
-; registers:
-;   pc   subroutine-threaded, so forth's ip too.
-;   sp   return stack offset in page 1.
-;   x    parameter stack offset: $e0-ff or 0 (empty).
-;   y/a  scratch, often: y=[H], a=[L].
-
 .zeropage ; $00-ff - system state.
 
 ; the parameter stack and scratch space:
@@ -125,11 +119,15 @@ ColdHere: ; $6100-7fff - dictionary ram.
 ; user program source to be stored in alternate bank
 ; BLOCKs for simplicity and powerdown safety.
 
-.segment "NAMES"
+.segment "NAMES" ; $8000-.... - dictionary rom.
 
-ColdLatest: ; $8000-bfff - data rom (plans TODO).
-; rom dictionary, then blocks of help text, sample code,
-; etc. ideally extra banks, copied into $400 buffer.
+; runtime names in cart ram before, then:
+ColdLatest:
+; rom names assembled after.
+
+.rodata ; $8400-bfff - data rom.
+; blocks of help text, sample code, etc.
+; ideally extra banks, copied into $400 buffer.
 
 .code ; $c000-ffff - code rom.
 ; nes hardware drivers and forth kernel.
