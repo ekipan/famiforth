@@ -16,7 +16,7 @@ SEGMENTS { # code and data bytes:
     OAM:      load = C02, type = bss, align = 256;
     VCMDS:    load = C02, type = bss, align = 256;
     DICT:     load = C60, type = bss, define = yes;
-    NAMES:    load = C80, type = ro,  define = yes;
+    NAMES:    load = C80, type = ro;
     CODE:     load = CC0, type = ro;
     VECTORS:  load = CC0, type = ro,  start = $FFF7;
     FONT:     load = P00, type = ro;

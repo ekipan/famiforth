@@ -118,12 +118,10 @@ Tib: .res TibCap ; interpreter's terminal input buffer.
 ; runtime compiles code, data, and names into cartridge ram.
 ; `find` scans names from ram Latest to rom End.
 
-.import __DICT_LOAD__, __NAMES_LOAD__
-ColdHere   = __DICT_LOAD__  ; user code, see table above.
-ColdLatest = __NAMES_LOAD__ ; assembled names at $8000.
-
 .segment "DICT"
-.res 1 ; dummy byte to appease the linker.
+.import __DICT_LOAD__
+ColdHere   = __DICT_LOAD__ ; user code, see table above.
+ColdLatest = $8000         ; assembled names.
 
 ; alternate battery-backed prg-ram banks mapped to
 ; $6000-7fff for user source long term storage. TODO
