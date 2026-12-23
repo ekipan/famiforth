@@ -1,10 +1,11 @@
 
 .include "common.s" ; macros and overview.
 
-; STACK -----------------------------------------------------
+; -- STACK --
 
 DEF 0, "-1", ; (-n)
-neg_one: _ lda #$ff, tay
+neg_one: _ lda #$ff
+push_na: _ ldy #$ff
 push_ya: _ dex
 put_ya:  _ sty H x, sta L x, rts
 
@@ -39,7 +40,12 @@ DEF 0, "LIT", lit: ; (-n) fetch value after caller.
     _ lda #3, jmp vector_plus_a
     ; TODO measure lit/litc more common, inline tail.
 
-; FETCH/STORE -----------------------------------------------
+DEF 0, "OVER", over: ; (ab-aba) duplicate 2nd item.
+    dex
+    _ lda L+2 x, sta L+0 x, lda H+2 x, sta H+2 x
+    rts
+
+; -- FETCH/STORE --
 
 DEF 0, "!", store: ; (na-) store n at address a.
     ; pop addr into scratch:
@@ -69,38 +75,43 @@ DEF 0, "C@", c_fetch: ; (a-c) fetch c from a.
     lda (H-1,x) ;    .. ll       {ll hh}
     jmp put_a
 
-; BASIC ARITHMETIC ------------------------------------------
+; -- ARITHMETIC --
 
 DEF 0, "2-", two_minus: ; (n-n) subtract 2.
-    _ dec L x, bne one_minus, dec H x
+    _ jsr one_minus
 DEF 0, "1-", one_minus: ; (n-n) subtract 1.
-    _ dec L x, bne :+, dec H x
-:   rts
+    _ lda L x, bne @l
+    _ dec H x, @l: dec L x, rts
 
 DEF 0, "2+", two_plus: ; (n-n) add 2.
     _ inc L x, bne one_plus, inc H x
 DEF 0, "1+", one_plus: ; (n-n) add 1.
-    _ inc L x, bne :+, inc H x
-:   rts
+    _ inc L x, bne @rts, inc H x, @rts: rts
 
 DEF 0, "4/", four_div: ; (n-n) signed right shift.
     jsr two_div
 DEF 0, "2/", two_div: ; (n-n)
-    _ lda #$80, cmp H x ; carry = H.7
+    _ lda H x, cmp #$80 ; carry = H.7
     _ ror H x, ror L x, rts
 
 DEF 0, "4*", four_times: ; (n-n) left shift.
-    jsr two_times
+    _ asl L x, rol H x
 DEF 0, "2*", two_times: ; (n-n)
     _ asl L x, rol H x, rts
 
-DEF 0, "+", plus: ; (nn-n) addition.
+DEF 0, "+", plus: ; (nn-n) add.
     clc
     _ lda L+0 x, adc L+1 x, sta L+1 x
     _ lda H+0 x, adc H+1 x, sta H+1 x
     _ inx, rts
 
-; INPUT/OUTPUT ----------------------------------------------
+DEF 0, "-", minus: ; (nn-n) subtract.
+    sec
+    _ lda L+1 x, sbc L+0 x, sta L+1 x
+    _ lda H+1 x, sbc H+0 x, sta H+1 x
+    _ inx, rts
+
+; -- LINE INPUT --
 
 DEF 0, "LINE", line: ; (-) fill input buffer.
     _ lda #<Tib, sta InPtr, lda #>Tib, sta InPtr+1
@@ -127,6 +138,6 @@ DEF 0, "SPACE", space: ; (-) type a space.
     jmp emit_a
 
 abort: ; stub main
-    jsr page ; clear bg, start nmi, start main
+    jsr page ; clear bg and start nmi
 :   jsr line
     jmp :-
