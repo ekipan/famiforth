@@ -18,7 +18,7 @@
 ; forth.s
 .global push_a, abort
 
-; MACROS ----------------------------------------------------
+; -- COMMA and UNDERSCORE --
 
 .macro COMMA I ; insert a comma before final x or y.
     .local XY
@@ -49,6 +49,8 @@
 ; *************************************************
 ; underscore rule: loads at start, branches at end.
 ; *************************************************
+
+; -- DICTIONARY --
 
 .macro ALIAS FLAGS, NAME, XT ; assemble NAMES rom entry.
     .pushseg         ; xt execution token = code address

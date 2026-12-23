@@ -106,9 +106,12 @@ DEF 0, "LINE", line: ; (-) fill input buffer.
     _ lda #<Tib, sta InPtr, lda #>Tib, sta InPtr+1
 @retry:
     jsr cr ; move to next line.
-@empty:
-    _ ldy #0, sty InLen, sty InLen+1
-    jmp @wait
+@sol:
+    _ ldy #0, sty InLen, sty InLen+1, beq @wait
+@bsp:
+    _ dec InLen, bmi @sol ; start of line?
+    _ lda #8, jsr emit_a, jsr space ; cursor back, erase.
+    _ lda #8, bne @echo   ; cursor back again.
 @store:
     _ ldy InLen, cpy #TibCap, beq @wait ; buffer full?
     _ sta Tib y, inc InLen
@@ -116,16 +119,9 @@ DEF 0, "LINE", line: ; (-) fill input buffer.
     jsr emit_a
 @wait:
     jsr key_a
-    _ cmp #27, beq @retry   ; escape?
-    _ cmp #127, bne @next   ; not a backspace?
-    _ dec InLen, bmi @empty ; start of buffer?
-    _ lda #8, jsr emit_a    ; move cursor back.
-    _ jsr space             ; erase character.
-    _ lda #8, bne @echo     ; move cursor back.
-@next:
-    _ cmp #13, bne @store   ; not a return?
-    ; done, fallthrough into:
-
+    _ cmp #27, beq @retry ; escape?
+    _ cmp #127, beq @bsp  ; backspace?
+    _ cmp #13, bne @store ; not a return?
 DEF 0, "SPACE", space: ; (-) type a space.
     lda #' '
     jmp emit_a
