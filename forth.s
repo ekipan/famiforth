@@ -162,7 +162,7 @@ DEF 0, "LEX", lex: ; (-au) cut the next word from the buffer.
 
 ; -- MAIN LOOP --
 
-abort: ; stub main
+cold: ; stub main
     jsr page ; clear bg and start nmi
 :   jsr line
     jmp :-
