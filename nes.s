@@ -541,6 +541,5 @@ reset: ; just powered on, turn off all the things:
 
 .segment "VECTORS"
 
-    nop ; in case a wayward pc brk-slides here.
-    jmp panic
+    jmp panic ; a wayward pc could nop-slide here.
     .addr nmi, reset, irq
