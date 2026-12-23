@@ -137,6 +137,31 @@ DEF 0, "SPACE", space: ; (-) type a space.
     lda #' '
     jmp emit_a
 
+; -- WORD PARSE --
+
+DEF 0, "LEX", lex: ; (-au) cut the next word from the buffer.
+    _ ldy #0, clv ; throughout: y=0, v=end-of-buffer?
+@skip:
+    _ jsr @chomp, bvs :+, bcc @skip
+:   _ jsr @push, bvs :+, ldy #0      ; ( aword )
+@scan:
+    _ jsr @chomp, bvs :+, bcs @scan
+:   _ jsr @push, jsr over, jmp minus ; ( aword ulen )
+
+@chomp: ; in: y=0, v=0.  out: v, InLen--, InPtr++, c.
+    _ lda InLen, bne @l, lda InLen+1, bne @h
+    _ bit @rts, @rts: rts  ; set v if empty. (rts = %01100000)
+    _ @h: dec InLen+1, @l: dec InLen ; 16b decrement.
+    _ lda (InPtr) y
+    _ inc InPtr, bne :+, inc InPtr+1
+:   _ cmp #' '+1, rts      ; clear c if whitespace.
+
+@push: ; ( -- adjusted-InPtr ), doesn't mutate v.
+    _ lda InPtr, ldy InPtr+1, jsr push_ya
+    _ bvs @rts, jmp one_minus ; unchomped address.
+
+; -- MAIN LOOP --
+
 abort: ; stub main
     jsr page ; clear bg and start nmi
 :   jsr line
