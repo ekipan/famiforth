@@ -104,7 +104,7 @@ TibCap = 63
 Tib: .res TibCap ; interpreter's terminal input buffer.
 
 ; HARDWARE REGISTERS:
-; $2000-401f - grep ':=' for quick ref.
+; $2000-401f - for a quick ref: $ rg := -C1
 
 ; CARTRIDGE MEMORY:
 ; the word names list is disjoint from compiled code:
@@ -137,10 +137,10 @@ wait_48c: jsr :+       ; 24c | 32c 30c
         : jsr wait_12c ; 12c | 44c 42c
 wait_12c: rts          ;  6c | 50c 48c 12c
 
-; := https://www.nesdev.org/wiki/Family_BASIC_Keyboard#Hardware_interface
+; https://www.nesdev.org/wiki/Family_BASIC_Keyboard#Hardware_interface
 KBCTRL := $4016 ; %?????mcr strobe matrix, select column, reset.
 KBDATA := $4017 ; %???kkkk? 0 = keys held on current row/column.
-; := switching KBCTRL.1 high to low advances to next row.
+; switching KBCTRL.1 high to low advances to next row.
 
 kb_scan: ; 98c/1221c: scan keys, flag stop->beq, rshift->bcc.
     _ lda #5, sta KBCTRL ; reset to row 0, wait 12c:
@@ -289,7 +289,7 @@ key_a:
 ; /blob/1bb961dcdf317f39460c0c28a13f33a82/example.s#L200-L232
 ; design grown out from this, do refer to it!
 
-; [v2] := https://www.nesdev.org/wiki/PPU_registers
+; [v2] https://www.nesdev.org/wiki/PPU_registers
 PPUCTRL :=   $2000 ; %n?tbsvyx nmi tall bgpat sprpat vert yxtbl
 PPUMASK :=   $2001 ; %rgbsbllg dimrgb spr bg leftcol greysc
 PPUSTATUS := $2002 ; %vzo????? vblank zerohit overflow
@@ -517,7 +517,7 @@ irq: ; unused, but configurable.
     _ bit Config, bpl resume
     jmp (Irq)
 
-; := https://www.nesdev.org/wiki/APU#Registers
+; https://www.nesdev.org/wiki/APU#Registers
 DMCFREQ :=  $4010 ; TODO document.
 APUCOUNT := $4017
 
