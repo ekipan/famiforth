@@ -342,8 +342,8 @@ draw: ; ~2235c left after nmi prologue.
     bne :--
     beq @inx_and_loop ; <- unrolls measured from tya to here.
 @set_addr: ; a=$hh (x)y=$ll
-    ; rely on caller to reset latch, save 4c:
-    ;bit PPUSTATUS ; draw bugs? uncomment first (!!)
+    ; not technically necessary if there are no bugs here:
+    bit PPUSTATUS ; 4c reset ADDR latch.
     _ sta PPUADDR, sty PPUADDR
   @inx_and_loop:
     inx
