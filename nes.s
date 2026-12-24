@@ -194,34 +194,6 @@ kb_scan: ; 98c/1221c: scan keys, flag stop->beq, rshift->bcc.
     jmp @flags
 
 ; --- nmi above, main below, mind the scratch! ---
-; y = 8->0 KPress byte index = scan row,
-; x = 7->0 that byte's bit index = scan column.
-
-Bitmasks:
-    .byte 1, 2, 4, 8, $10, $20, $40, $80
-
-kb_pop_yx: ; clear key y=row x=col from KPress queue.
-    _ lda Bitmasks x, eor #$ff, and KPress y, sta KPress y
-    rts
-
-kb_find_yx: ; bpl if y/x = first key of queue, leaves a = 0.
-    _ ldy #8, bne @start_rows
-  @next_row: ; y = 8->0 KPress row index.
-    _ lda #0, dey, bmi @rts
-  @start_rows:
-    _ lda KPress y, beq @next_row
-    ; found a row with a key bit on it.
-    _ ldx #7, bne @start_cols
-  @next_col: ; x = 7->0 key col index.
-    _ dex, bmi @next_row
-  @start_cols:
-    _ lda Bitmasks x, and KPress y, beq @next_col
-    _ lda #0 ; found: clear the negative flag.
-  @rts:
-    rts ; y/x = row/col, bmi if not found.
-kb_next_yx = @next_col ; second entrypoint, continuing y/x-1
-
-; next, translate to scancodes and characters:
 
 ; https://www.nesdev.org/wiki/Family_BASIC_Keyboard#Matrix
 ; mesen: en-us->fkb, below: fkb->en-us
@@ -247,15 +219,25 @@ ScancodeChars: ;        f1-f8
     .byte   0,  0,'|',  0,0, 13,'{','}'
 .code
 
+Bitmasks:
+    .byte 1, 2, 4, 8, $10, $20, $40, $80
+
+; y = 8->0 KPress byte index = scan row,
+; x = 7->0 that byte's bit index = scan column.
+
+kb_pop_yx: ; clear key y=row x=col from KPress queue.
+    _ lda Bitmasks x, eor #$ff, and KPress y, sta KPress y
+    rts
+
 kb_char_yx: ; find a = queued character at y/x or 0.
     _ @T = W+0, @Shift = W+1 ; scratch.
     _ lda #0, sta @Shift  ; 0 default scancode.
     _ lda KIsDown+8, and #2, bne @1 ; rshift row 0 key 1
     _ lda KIsDown+1, and #1, beq @2 ; lshift row 7 key 0
 @1: _ lda #72, sta @Shift ; 72 shifted scancode offset.
-@2: _ jsr kb_find_yx, bpl @check_char, bmi @rts
+@2: _ jsr @kb_find_yx, bpl @check_char, bmi @rts
   @next_char: ; nonproductive key, clear and find another:
-    _ ldx @T, jsr kb_pop_yx, jsr kb_next_yx, bmi @rts
+    _ ldx @T, jsr kb_pop_yx, jsr @next_col, bmi @rts
   @check_char:                   ; juggle temp @T/x:
     _ tya, asl, asl, asl, sta @T ; @T %0rrrr000   x %00000ccc
     _ txa, ora @T, stx @T        ;  a %0rrrrccc  @T %00000ccc
@@ -264,6 +246,20 @@ kb_char_yx: ; find a = queued character at y/x or 0.
     _ ldx @T ; a = found character, recover x = column
   @rts:
     _ rts
+@kb_find_yx: ; bpl if y/x = first key of queue, leaves a = 0.
+    _ ldy #8, bne @start_rows
+  @next_row: ; y = 8->0 KPress row index.
+    _ lda #0, dey, bmi @rts
+  @start_rows:
+    _ lda KPress y, beq @next_row
+    ; found a row with a key bit on it.
+    _ ldx #7, bne @start_cols
+  @next_col: ; x = 7->0 key col index.
+    _ dex, bmi @next_row
+  @start_cols:
+    _ lda Bitmasks x, and KPress y, beq @next_col
+    _ lda #0 ; found: clear the negative flag.
+    rts ; y/x = row/col, bmi if not found.
 
 ; the forth interface must preserve x = param stack pointer:
 
