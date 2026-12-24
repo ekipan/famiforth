@@ -267,22 +267,19 @@ kb_char_yx: ; find a = queued character at y/x or 0.
 
 ; the forth interface must preserve x = param stack pointer:
 
-kb_poll: ; (-c) take a queued character, or zero.
+key_nz: ; !z if a character is queued.
+    _ @X = W+2 ; scratch.
+    _ stx @X, jsr kb_char_yx, ldx @X
+    _ cmp #0, rts
+
+key_a: ; wait for: a = next queued character.
     _ @X = W+2, @Char = W+3 ; scratch.
     _ stx @X ; stash pstack.
-    _ jsr kb_char_yx, sta @Char, jsr kb_pop_yx
-    _ ldx @X, lda @Char, jmp push_a
-
-key: ; (-c) wait for a character from the key queue.
     _ lda #$fe, and Config, sta Config ; clear b0: @full scan.
-    _ lda #0, sta Mutex, beq @2 ; TODO separate draw/kb mutex?
-@1: _ inx ; drop zero, poll again:
-@2: _ jsr kb_poll
-    _ lda L x, beq @1
-    _ rts
-
-key_a:
-    _ jsr key, lda L x, inx, rts
+    _ lda Mutex, beq :+, jsr panic ; prevent lockup.
+:   _ jsr kb_char_yx, cmp #0, beq :-, sta @Char
+    _ jsr kb_pop_yx, lda @Char
+    _ ldx @X, rts
 
 ; [v] VIDEO DRIVER ------------------------------------------
 
