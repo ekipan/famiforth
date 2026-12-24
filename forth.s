@@ -1,20 +1,20 @@
 
-.include "common.s" ; macros and overview.
+.include "common.s" ; intro, globals, MACROS.
 
 ; -- STACK --
 
-DEF 0, "-1", ; (-n)
+DEF 0, "-1" ; (-n) push -1 to parameter stack.
 neg_one: _ lda #$ff
-push_na: _ ldy #$ff
-push_ya: _ dex
-put_ya:  _ sty H x, sta L x, rts
+push_na: _ ldy #$ff ; jump here for negative y:a value.
+push_ya: _ dex      ; open a slot on the stack.
+put_ya:  _ sta L x, sty H x, rts ; store value.
 
-DEF 0, "0", ; (-n)
+DEF 0, "0" ; (-n) push zero.
 zero:   _ lda #0
 push_a: _ dex
-put_a:  _ ldy #0, sty H x, sta L x, rts
+put_a:  _ ldy #0, sta L x, sty H x, rts
 
-DEF 0, "1", ; (-n)
+DEF 0, "1" ; (-n) push one.
 one:    _ lda #1, jmp push_a
 
 ; eg: _ jsr litc, .byte $12, ...
@@ -29,6 +29,9 @@ vector_plus_a:
     _ clc, adc W, sta W, bcc :+
     inc W+1
 :   jmp (W)
+
+; 6502 jsr instruction quirk leaves one less then the actual
+; return address on the machine stack, needs adjusted.
 
 ; eg: _ jsr lit, .word $3456, ...
 DEF 0, "LIT", lit: ; (-n) fetch value after caller.
@@ -99,13 +102,13 @@ DEF 0, "4*", four_times: ; (n-n) left shift.
 DEF 0, "2*", two_times: ; (n-n)
     _ asl L x, rol H x, rts
 
-DEF 0, "+", plus: ; (nn-n) add.
+DEF 0, "+", plus: ; (nn-n) n3 = n1 + n2.
     clc
     _ lda L+0 x, adc L+1 x, sta L+1 x
     _ lda H+0 x, adc H+1 x, sta H+1 x
     _ inx, rts
 
-DEF 0, "-", minus: ; (nn-n) subtract.
+DEF 0, "-", minus: ; (nn-n) n3 = n1 - n2.
     sec
     _ lda L+1 x, sbc L+0 x, sta L+1 x
     _ lda H+1 x, sbc H+0 x, sta H+1 x
@@ -115,7 +118,7 @@ DEF 0, "-", minus: ; (nn-n) subtract.
 
 DEF 0, "LINE", line: ; (-) fill input buffer.
     _ lda #<Tib, sta InPtr, lda #>Tib, sta InPtr+1
-@retry:
+@return:
     jsr cr ; move to next line.
 @sol:
     _ ldy #0, sty InLen, sty InLen+1, beq @wait
@@ -130,9 +133,9 @@ DEF 0, "LINE", line: ; (-) fill input buffer.
     jsr emit_a
 @wait:
     jsr key_a
-    _ cmp #27, beq @retry ; escape?
-    _ cmp #127, beq @bsp  ; backspace?
-    _ cmp #13, bne @store ; not a return?
+    _ cmp #27,  beq @return ; escape?
+    _ cmp #127, beq @bsp    ; backspace?
+    _ cmp #13,  bne @store  ; not a return?
 DEF 0, "SPACE", space: ; (-) type a space.
     lda #' '
     jmp emit_a
@@ -143,18 +146,23 @@ DEF 0, "LEX", lex: ; (-au) cut the next word from the buffer.
     _ ldy #0, clv ; throughout: y=0, v=end-of-buffer?
 @skip:
     _ jsr @chomp, bvs :+, bcc @skip
-:   _ jsr @push, bvs :+, ldy #0      ; ( aword )
+:   _ jsr @push, bvs :+, ldy #0      ; ( aword ) [n0]
 @scan:
     _ jsr @chomp, bvs :+, bcs @scan
 :   _ jsr @push, jsr over, jmp minus ; ( aword ulen )
 
-@chomp: ; in: y=0, v=0.  out: v, InLen--, InPtr++, c.
+; [n0] tradeoff: `bvs zero` after `jsr @push` would save
+; ~160c/buffer at the cost of 2c/word. needs measuring TODO.
+
+@chomp: ; in: y=0 v.  out: v c InLen InPtr.
+    ; if empty: set v and return.
     _ lda InLen, bne @l, lda InLen+1, bne @h
-    _ bit @rts, @rts: rts  ; set v if empty. (rts = %01100000)
-    _ @h: dec InLen+1, @l: dec InLen ; 16b decrement.
-    _ lda (InPtr) y
+    _ bit @rts, @rts: rts ; %01100000
+    ; else: InLen-- InPtr++, clear c if whitespace.
+    _ @h: dec InLen+1, @l: dec InLen
+    _ lda (InPtr) y ; need y=0 from caller.
     _ inc InPtr, bne :+, inc InPtr+1
-:   _ cmp #' '+1, rts      ; clear c if whitespace.
+:   _ cmp #' '+1, rts
 
 @push: ; ( -- adjusted-InPtr ), doesn't mutate v.
     _ lda InPtr, ldy InPtr+1, jsr push_ya

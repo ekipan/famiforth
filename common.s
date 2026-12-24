@@ -1,21 +1,28 @@
 
-; experiments and studies towards a family forth.
-; a goal is to port <https://github.com/ekipan/sss> to it.
-; lots of TODO design tradeoffs to consider.
+; [1] experiments and studies towards a family forth.
+
+; some goals and constraints:
+; * finish the interpreter. ape [2]'s design, except nes
+;   constrains to rom: no self-modifying code.
+; * finish the hardware kernel, especially the tty.
+; * port my tetris [3].
+; * keep forth-to-nes-hardware interface small for:
+; * longer-term: write a c64 kernel.
+; * consider/document the TODO design tradeoffs.
+
+; [1]: https://github.com/ekipan/famiforth
+; [2]: https://github.com/jkotlinski/durexforth
+; [3]: https://github.com/ekipan/sss
 
 ; registers:
 ;   pc   subroutine-threaded, so forth's ip too.
 ;   sp   return stack offset in page 1.
-;   x    parameter stack offset: $e0-ff or 0 (empty).
+;   x    push-down parameter stack offset: $ff = depth 1.
 ;   y/a  scratch. assume these clobber.
 
-; nes.s - refer for full memory map.
-.globalzp L, H, W                ; push-down stack, scratch.
-.globalzp InPtr, InLen, TibCap   ; interpreter variables.
-.global Tib, panic, reset, page  ; nes buffers and
-.global cr, emit_a, key_a        ; hardware routines.
-
-; forth.s
+; shared nes<->forth interface.
+.globalzp L, H, W, InPtr, InLen, TibCap
+.global Tib, panic, reset, page, cr, emit_a, key_a
 .global push_a, cold
 
 ; -- COMMA and UNDERSCORE --
@@ -32,9 +39,6 @@
     .endif ; eg: COMMA lda $20 x   -> lda $20,x
 .endmacro  ; eg: COMMA sta ($40) y -> sta ($40),y
 
-; allows indexed address modes in a macro argument,
-; working around the overloaded comma:
-
 .macro _ I,J,K,L,M,N,O,P ; list of instructions.
     .ifnblank I J K L M N O P ; up to 8:
         COMMA I
@@ -42,7 +46,9 @@
     .endif ; eg: _ pha, txa, pha, tya, pha
 .endmacro  ; eg: _ lda $20 x, sta ($40) y, jmp foo
 
-; breaks source view but disassembly view works well.
+; COMMA allows indexed address modes in a macro argument,
+; freeing up the overloaded comma for _(underscore).
+; it breaks source view but disassembly view works well.
 ; I prefer dense code; less scrolling means I can see
 ; more context, but it needs a style rule:
 
@@ -58,14 +64,18 @@
     .byte FLAGS | .strlen(NAME), NAME, <XT, >XT
     .popseg
 .endmacro
+; eg: ALIAS 0, "FALSE", zero ; assembles to:
+; .segment "NAMES"
+;   .byte 5, "FALSE", <zero, >zero
 
 .macro DEF FLAGS, NAME, REST ; assemble NAME for next address.
     .local XT
     ALIAS FLAGS, NAME, XT
 XT:
     REST
-.endmacro ; eg: DEF 0, "NOP", nop: rts ; assembles to:
+.endmacro
+; eg: DEF 0, "DROP", drop: _ inx, rts ; assembles to:
 ; .segment "NAMES"
-;   .byte 3, "NOP", <nop, >nop
+;   .byte 4, "DROP", <drop, >drop
 ; .segment "CODE"
-;   nop: rts
+;   drop: _ inx, rts

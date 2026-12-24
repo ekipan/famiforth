@@ -1,5 +1,5 @@
 
-.include "common.s" ; macros and overview.
+.include "common.s" ; intro, globals, MACROS.
 
 ; contents: [m] memory map [k] keyboard
 ;   [v] video [t] tty [i] interrupts
@@ -13,13 +13,14 @@
 ; cart config: https://www.nesdev.org/wiki/Mapper
 MAPPER =  0 ; $smmm: w/ sub. 0 nrom, 1 mmc1, 218 nesmon's
 MIRROR =  0 ; 0/1: horiz/vert, opposite scroll dir
+PERIPH = 35 ; $0-4f: 0 none, 1 joypad, 35 basic keyboard
+; prg-rom/ram on the cpu bus, chr-rom/ram on the ppu bus:
 PROM =    2 ; $nnn: 16k banks at cpu $8000-bfff, $c000-ffff
 CROM =    1 ; $nnn: 8k banks on ppu bus
 PWRAM =   7 ; \ 1=128b .. 7=8k 8=16k 9=32k .. 14=1024k
 PSRAM =   0 ; | prg on cpu, chr on ppu bus
 CWRAM =   0 ; | work-ram: volatile.
 CSRAM =   0 ; / save-ram: battery-backed.
-PERIPH = 35 ; $0-4f: 0 none, 1 joypad, 35 basic keyboard
 
     ; https://www.nesdev.org/wiki/NES_2.0
     .byte "NES", $1a, <PROM, <CROM ; 0-5
@@ -30,6 +31,9 @@ PERIPH = 35 ; $0-4f: 0 none, 1 joypad, 35 basic keyboard
     .byte 0, 0, 0, PERIPH ; 12-15
 
 ; [m] MEMORY MAP --------------------------------------------
+
+; design principle: to lower init complexity, interpret
+; zero as a reasonable default state where possible.
 
 .zeropage ; $00-ff - system state.
 
@@ -98,6 +102,8 @@ VCmds: .res 256 ; draw commands queue. encodings: [v1].
 KWasUp:  .res 9 ; \ 72 bits arrays of scanned
 KIsDown: .res 9 ; | keystates, and 72 bits queue
 KPress:  .res 9 ; / of unhandled press events.
+; store previous scan inverted to interpret cleared memory
+; as all keys held, then released on first scan.
 
 .segment "TIB"
 TibCap = 63
@@ -307,7 +313,7 @@ draw: ; ~2235c left after nmi prologue.
     _ lda OamPg, bne :+ ; custom oam page?
     _ lda #>DefaultOam
 :   _ ldy #0, sty OAMADDR, sta OAMDMA ; 519c
-:   ; save pstack, interpret draw commands, advance tail:
+:   ; interpret draw commands and advance tail:
     _ ldx VTail, jsr @horiz, stx VTail
     ; vblank is possibly blown. construct queues carefully!
     ; restore main's configured drawing mode, vblank willing:
@@ -385,7 +391,7 @@ draw: ; ~2235c left after nmi prologue.
     _ cpy @Len, bne :--
     beq @inx_and_loop ; <- unrolls measured tya to here.
 @pace: ; end frame and defer to next nmi if we've drawn
-    ; Mutex: draw stores 1, @horiz inc's, so 2 = no draws:
+    ; Mutex: nmi inc, @horiz inc, so 2 = no draws:
     _ lda Mutex, cmp #$02, beq @decode ; no draws yet?
     rts
 
@@ -480,10 +486,8 @@ page: ; (-) init and clear the screen.
     ; clear nametables 1 and 2, see illustration [v3]:
     _ stx W ; save pstack
     _ ldy #$24, lda #0, bit PPUSTATUS, sty PPUADDR, sta PPUADDR
-    _ ldy #$08, ldx #0, lda #' '
-:   sta PPUDATA
-    _ inx, bne :- ; 256 bytes
-    _ dey, bne :- ; 8 pages = ntb1/2
+    _ ldy #$08, ldx #0, lda #' ' ; 8 pages * 256b of blanks
+:   _ sta PPUDATA, inx, bne :-, dey, bne :-
     _ ldx W ; restore pstack
     _ lda #$0a, sta VMask ; bg on, sprites off
     rts
