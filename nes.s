@@ -198,82 +198,81 @@ kb_scan: ; 98c/1221c: scan keys, flag stop->beq, rshift->bcc.
 ; https://www.nesdev.org/wiki/Family_BASIC_Keyboard#Matrix
 ; mesen: en-us->fkb, below: fkb->en-us
 .rodata
-ScancodeChars: ;        f1-f8
-    .byte   0, 32,127,  0,0,  0,  0,  0 ; 32=spc 127=del
-    .byte   0,  0,'1','2',0, 27,'q',  0 ; 27=esc
-    .byte 'x','z','e','3',0,'w','s','a'
-    .byte 'f','c','5','4',0,'t','r','d'
-    .byte 'b','v','7','6',0,'y','g','h'
-    .byte 'm','n','9','8',0,'i','u','j'
-    .byte '.',',','p','0',0,'o','l','k'
-    .byte '=','/','-','`',0,'@', 39,';' ; 39='
-    .byte   0,  0, 92,  0,0, 13,'[',']' ; 92=\ 13=ret
-    .byte   0, 32,  8,  0,0,  0,  0,  0
-    .byte   0,  0,'!','@',0, 27,'Q',  0
-    .byte 'X','Z','E','#',0,'W','S','A'
-    .byte 'F','C','%','$',0,'T','R','D'
-    .byte 'B','V','&','^',0,'Y','G','H'
-    .byte 'M','N','(','*',0,'I','U','J'
-    .byte '>','<','P',')',0,'O','L','K'
-    .byte '+','?','_','~',0,'@','"',':'
-    .byte   0,  0,'|',  0,0, 13,'{','}'
+ScancodeChars:
+    ;     dwn spc del ins hom  up rgt lft
+    ;     lsh gph          f1 esc     ctr
+    .byte  0 , 32,127, 0 , 0 , 0 , 0 , 0
+    .byte  0 , 0 ,'1','2', 0 , 27,'q', 0
+    .byte 'x','z','e','3', 0 ,'w','s','a'
+    .byte 'f','c','5','4', 0 ,'t','r','d'
+    .byte 'b','v','7','6', 0 ,'y','g','h'
+    .byte 'm','n','9','8', 0 ,'i','u','j'
+    .byte '.',',','p','0', 0 ,'o','l','k'
+    .byte '=','/','-','`', 0 ,'@',"'",';'
+    .byte  0 , 0 ,'\', 0 , 0 , 13,'[',']'
+    ;     kna rsh yen stp  f8 ret
+    .byte  0 , 32, 8 , 0 , 0 , 0 , 0 , 0
+    .byte  0 , 0 ,'!','@', 0 , 27,'Q', 0
+    .byte 'X','Z','E','#', 0 ,'W','S','A'
+    .byte 'F','C','%','$', 0 ,'T','R','D'
+    .byte 'B','V','&','^', 0 ,'Y','G','H'
+    .byte 'M','N','(','*', 0 ,'I','U','J'
+    .byte '>','<','P',')', 0 ,'O','L','K'
+    .byte '+','?','_','~', 0 ,'@','"',':'
+    .byte  0 , 0 ,'|', 0 , 0 , 13,'{','}'
+
+RowCodes:
+    .byte 0, 8, 16, 24, 32, 40, 48, 56, 64
+Bits:
+    .byte 1, 2, 4, 8, $10, $20, $40, $80
 .code
 
-Bitmasks:
-    .byte 1, 2, 4, 8, $10, $20, $40, $80
-
-; y = 8->0 KPress byte index = scan row,
-; x = 7->0 that byte's bit index = scan column.
-
 kb_pop_yx: ; clear key y=row x=col from KPress queue.
-    _ lda Bitmasks x, eor #$ff, and KPress y, sta KPress y
+    _ lda Bits x, eor #$ff, and KPress y, sta KPress y
     rts
 
-kb_char_yx: ; find a = queued character at y/x or 0.
-    _ @T = W+0, @Shift = W+1 ; scratch.
-    _ lda #0, sta @Shift  ; 0 default scancode.
-    _ lda KIsDown+8, and #2, bne @1 ; rshift row 0 key 1
-    _ lda KIsDown+1, and #1, beq @2 ; lshift row 7 key 0
-@1: _ lda #72, sta @Shift ; 72 shifted scancode offset.
-@2: _ jsr @kb_find_yx, bpl @check_char, bmi @rts
-  @next_char: ; nonproductive key, clear and find another:
-    _ ldx @T, jsr kb_pop_yx, jsr @next_col, bmi @rts
-  @check_char:                   ; juggle temp @T/x:
-    _ tya, asl, asl, asl, sta @T ; @T %0rrrr000   x %00000ccc
-    _ txa, ora @T, stx @T        ;  a %0rrrrccc  @T %00000ccc
-    _ clc, adc @Shift, tax       ;  x %0rrrrccc+0/72
-    _ lda ScancodeChars x, beq @next_char
-    _ ldx @T ; a = found character, recover x = column
-  @rts:
-    _ rts
-@kb_find_yx: ; bpl if y/x = first key of queue, leaves a = 0.
-    _ ldy #8, bne @start_rows
-  @next_row: ; y = 8->0 KPress row index.
-    _ lda #0, dey, bmi @rts
-  @start_rows:
+kb_char_yx: ; find y/x/a = row/col/queued character or 0.
+    _ @Shift = W+0, @Col = W+1 ; scratch.
+    ; 1. check if shift is currently held.
+    _ lda KIsDown+8, and #2, sta @Shift ; rsh row0 col1
+    _ lda KIsDown+1, and #1, ora @Shift ; lsh row7 col0
+    _ beq @unshifted
+    _ lda #72, sta @Shift ; 72 shifted scancode offset.
+  @unshifted:
+    ; 2. loop y = 8->0 KPress row bytes.
+    _ ldy #9
+  @next_row:
+    _ dey, bmi @queue_empty
     _ lda KPress y, beq @next_row
-    ; found a row with a key bit on it.
-    _ ldx #7, bne @start_cols
-  @next_col: ; x = 7->0 key col index.
+    ; 3. loop x = 7->0 KPress[y] col bits.
+    _ ldx #8
+  @next_col:
     _ dex, bmi @next_row
-  @start_cols:
-    _ lda Bitmasks x, and KPress y, beq @next_col
-    _ lda #0 ; found: clear the negative flag.
-    rts ; y/x = row/col, bmi if not found.
+    _ lda Bits x, and KPress y, beq @next_col
+    ; 4. compute scancode, lookup character.
+    _ txa, ora RowCodes y, clc, adc @Shift ; c + r*8 + shift
+    _ stx @Col, tax, lda ScancodeChars x, ldx @Col
+    _ cmp #0, bne @found_char
+    ; 5. nonproductive key, discard and resume scan.
+    _ jsr kb_pop_yx, jmp @next_col
+  @queue_empty:
+    lda #0
+  @found_char:
+    rts
 
 ; the forth interface must preserve x = param stack pointer:
 
-key_nz: ; !z if a character is queued.
+is_key_a: ; a = peeked character or 0.
     _ @X = W+2 ; scratch.
-    _ stx @X, jsr kb_char_yx, ldx @X
-    _ cmp #0, rts
+    _ stx @X, jsr kb_char_yx
+    _ ldx @X, rts
 
 key_a: ; wait for: a = next queued character.
     _ @X = W+2, @Char = W+3 ; scratch.
     _ stx @X ; stash pstack.
     _ lda #$fe, and Config, sta Config ; clear b0: @full scan.
     _ lda Mutex, beq :+, jsr panic ; prevent lockup.
-:   _ jsr kb_char_yx, cmp #0, beq :-, sta @Char
+:   _ jsr kb_char_yx, beq :-, sta @Char
     _ jsr kb_pop_yx, lda @Char
     _ ldx @X, rts
 
