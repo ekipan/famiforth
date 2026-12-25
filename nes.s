@@ -411,8 +411,10 @@ VPace =  $a5 ; stop drawing until next frame
 ; [t] TTY DRIVER --------------------------------------------
 
 vsync: ; (-) wait for next vblank.
-    _ lda #0, sta Mutex ; TODO stash and restore?
-    lda Frames
+    _ lda Frames, ldy Mutex, beq :+
+    ; vsyncing w/ locked nmi would spin forever. maybe that's
+    ; okay once the stop key is more full-featured.
+    jsr panic ; retaddr for the debugger, never returns.
 :   _ cmp Frames, beq :-
     rts
 
@@ -474,13 +476,14 @@ page: ; (-) init and clear the screen.
     ; called on reset, must enable nmi directly! but *also*
     ; must be callable during normal interpreter use. ~0.6f.
     _ lda #1, sta Mutex ; lock nmi if it's running.
-    _ lda #0, sta Config, sta VMask, sta CsrRow, sta CsrCol
-    _ sta VCommit, sta VTail, sta VHead ; delete the queue
-    _ lda #0, sta VSclX, sta VSclY
+    _ lda #0, sta Config, sta VMask, sta VCtrl
+    _ sta VCommit, sta VTail, sta VHead ; delete the queue.
+    _ sta CsrRow, sta CsrCol ; reset the cursor.
     ; https://www.nesdev.org/wiki/Overscan
+    _ sta VSclX, sta VSclY
     _ lda #$81, sta VCtrl, sta PPUCTRL ; enable nmi, ntb1.
-    jsr vsync ; also frees the Mutex.
-    ; set the palette:
+    _ lda #0, sta Mutex, jsr vsync ; wait for nmi.
+    ; nmi turned off the screen. set the palette:
     _ lda #$3f, ldy #0, bit PPUSTATUS, sta PPUADDR, sty PPUADDR
 :   _ lda RomPalette y, sta PPUDATA, iny, cpy #32, bne :-
     ; clear nametables 1 and 2, see illustration [v3]:
