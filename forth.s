@@ -1,5 +1,5 @@
 
-.include "common.s" ; intro, globals, MACROS.
+.include "common.s" ; intro, globals, DEF and _ macros.
 
 ; -- STACK --
 
@@ -127,6 +127,7 @@ DEF 0, "LINE", line: ; (-) fill input buffer.
     _ lda #8, jsr emit_a, jsr space ; cursor back, erase.
     _ lda #8, bne @echo   ; cursor back again.
 @store:
+    .assert TibCap < 256, error
     _ ldy InLen, cpy #TibCap, beq @wait ; buffer full?
     _ sta Tib y, inc InLen
 @echo:

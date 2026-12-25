@@ -15,7 +15,7 @@ SEGMENTS { # code and data bytes:
     TIB:      load = C00, type = bss, align = 16;
     OAM:      load = C02, type = bss, align = 256;
     VCMDS:    load = C02, type = bss, align = 256;
-    DICT:     load = C60, type = bss, define = yes;
+    DICT:     load = C60, type = bss, align = 256, define = yes;
     NAMES:    load = C80, type = ro,  start = $8000;
     CODE:     load = CC0, type = ro;
     RODATA:   load = CC0, type = ro,  align = 16;

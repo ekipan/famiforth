@@ -1,27 +1,39 @@
 
-; [1] experiments and studies towards a family forth.
-
-; some goals and constraints:
-; * finish the interpreter. ape [2]'s design, except nes
-;   constrains to rom: no self-modifying code.
-; * finish the hardware kernel, especially the tty.
-; * port my tetris [3].
-; * keep forth-to-nes-hardware interface small for:
-; * longer-term: write a c64 kernel.
-; * consider/document the TODO design tradeoffs.
+; [1] the beginnings of a forth for famicom/nes. has a
+; rudimentary family-basic-keyboard driver. design apes [2].
+; a goal is to port my tetris [3]. maybe write a c64 kernel.
+; say `make help` for build instructions.
 
 ; [1]: https://github.com/ekipan/famiforth
 ; [2]: https://github.com/jkotlinski/durexforth
 ; [3]: https://github.com/ekipan/sss
+
+; subroutine-threaded bc I like how it reads and writes.
+; planned compiler (TODO) will translate this forth code:
+;
+;    : double dup + ; \ to bytes in cartridge ram:
+;
+;    double: _ jsr dup, jmp plus  ; appended after $60XX
+;    .byte 6, "double", <double, >double  ; before $8000
+;    ; already-existing names follow in memory.
+;
+; then update global vars: Latest to point to the new name,
+; Here to the next free byte after the routine.
 
 ; registers:
 ;   pc   subroutine-threaded, so forth's ip too.
 ;   sp   return stack offset in page 1.
 ;   x    push-down parameter stack offset: $ff = depth 1.
 ;   y/a  scratch. assume these clobber.
+;
+; for memory map, refer to:
+;   nes.s: nails down some details.
+;   nes.ld: linker script for segment specifics.
 
 ; shared nes<->forth interface.
-.globalzp L, H, W, InPtr, InLen, TibCap
+Depth = 32
+TibCap = 63
+.globalzp L, H, W, InPtr, InLen
 .global Tib, panic, reset, page, cr, emit_a, key_a
 .global push_a, cold
 

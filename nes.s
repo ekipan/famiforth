@@ -6,47 +6,102 @@
 ;
 ; jump around by grepping crossref markers or names:
 ;   /\[v0\]/ /code_label:/ /DataLabel:/
-;   /ConstantName =/ /HWREGISTER :=/ /CONFIG =/
+;   /ConstantName =/ /HWREGISTER :=/
 
 .segment "NES20" ; in rom file, not loaded in nes memory.
 
 ; cart config: https://www.nesdev.org/wiki/Mapper
-MAPPER =  0 ; $smmm: w/ sub. 0 nrom, 1 mmc1, 218 nesmon's
-MIRROR =  0 ; 0/1: horiz/vert, opposite scroll dir
-PERIPH = 35 ; $0-4f: 0 none, 1 joypad, 35 basic keyboard
+Mapper =  0 ; $smmm: w/ sub. 0 nrom, 1 mmc1, 218 nesmon's
+Mirror =  0 ; 0/1: horiz/vert, opposite scroll dir
+Periph = 35 ; $0-4f: 0 none, 1 joypad, 35 basic keyboard
 ; prg-rom/ram on the cpu bus, chr-rom/ram on the ppu bus:
-PROM =    2 ; $nnn: 16k banks at cpu $8000-bfff, $c000-ffff
-CROM =    1 ; $nnn: 8k banks on ppu bus
-PWRAM =   7 ; \ 1=128b .. 7=8k 8=16k 9=32k .. 14=1024k
-PSRAM =   0 ; | prg on cpu, chr on ppu bus
-CWRAM =   0 ; | work-ram: volatile.
-CSRAM =   0 ; / save-ram: battery-backed.
+PRom =  2 ; $nnn: 16k banks at cpu $8000-bfff, $c000-ffff
+CRom =  1 ; $nnn: 8k banks on ppu bus
+PWRam = 7 ; \ 1=128b .. 7=8k 8=16k 9=32k .. 14=1024k
+PSRam = 0 ; | prg on cpu, chr on ppu bus
+CWRam = 0 ; | work-ram: volatile.
+CSRam = 0 ; / save-ram: battery-backed.
 
     ; https://www.nesdev.org/wiki/NES_2.0
-    .byte "NES", $1a, <PROM, <CROM ; 0-5
-    .byte ((MAPPER&$f)<<4) | ((PSRAM+CSRAM>0)<<1) | MIRROR ; 6
-    .byte (MAPPER&$f0) | 8 ; 7: %mmmmffhh fmt nes2.0, hw nes
-    .byte >MAPPER, ((PROM>>4)&$f0)|(>CROM)&$f ; 8-9
-    .byte (PSRAM<<4)|PWRAM, (CSRAM<<4)|CWRAM ; 10-11
-    .byte 0, 0, 0, PERIPH ; 12-15
+    .byte "NES", $1a, <PRom, <CRom ; 0-5
+    .byte ((Mapper&$f)<<4) | ((PSRam+CSRam>0)<<1) | Mirror ; 6
+    .byte (Mapper&$f0) | 8 ; 7: %mmmmffhh fmt nes2.0, hw nes
+    .byte >Mapper, ((PRom>>4)&$f0)|(>CRom)&$f ; 8-9
+    .byte (PSRam<<4)|PWRam, (CSRam<<4)|CWRam ; 10-11
+    .byte 0, 0, 0, Periph ; 12-15
 
 ; [m] MEMORY MAP --------------------------------------------
 
 ; design principle: to lower init complexity, interpret
 ; zero as a reasonable default state where possible.
 
-.zeropage ; $00-ff - system state.
+; $00-ff - VARIABLES
+; both nes hardware and the forth interpreter.
+; TODO FTHVARS/NESVARS segments.
+
+; $various - BUFFERS, segmented to experiment with layout:
+;   $0000-00ff - squeezed into zeropage.
+;   $0100-01ff - partially overlapping the hardware stack.
+;   $0200-07ff - free mainboard ram.
+;   $6000-7fff - cart ram, carved from start of dict space.
+; see nes.ld for layout specifics.
+
+; $2000-401f - HARDWARE REGISTERS
+; for a quick ref: $ grep := -C1 *.s
+
+; $6000-ffff - CARTRIDGE MEMORY
+; the word names list is disjoint from compiled code:
+;      $6000-ColdHere-1   above buffer reserves.    \
+;   ColdHere-Here-1       compiled code and data.   | ram
+;       Here-Latest-1     unused dictionary space.  |
+;     Latest-ColdLatest-1 \ contiguous names array  /
+; ColdLatest-End          / with pointers to code.  \
+;      End+1-$bfff        help, samples, etc data.  | rom
+;      $c000-$ffff        nes/forth kernel code.    /
+; runtime compiles code, data, and names into cartridge ram.
+; `find` scans names from ram Latest to rom End.
+;
+; alternate battery-backed prg-ram banks mapped to
+; $6000-7fff for user source long term storage. TODO
+
+; BUFFERS.
+
+.segment "OAM"
+.align 256
+DefaultOam: .res 256 ; sprites data, at $200 conventionally.
+; set OamPg variable to relocate and reuse this space.
+
+.segment "VCMDS"
+.align 256
+VCmds: .res 256 ; draw commands queue. encodings: [v1].
+
+.segment "KB"
+KWasUp:  .res 9 ; \ 72 bits arrays of scanned
+KIsDown: .res 9 ; | keystates, and 72 bits queue
+KPress:  .res 9 ; / of unhandled press events.
+; store previous scan inverted to interpret cleared memory
+; as all keys held, then released on first scan.
+
+.segment "TIB"
+Tib: .res TibCap ; interpreter's terminal input buffer.
+
+.zeropage ; VARIABLES.
 
 ; the parameter stack and scratch space:
-   .res 32 ; TODO stack depth Makefile parameter?
-L: .res 32 ; \ push-down, x-indexed, split parameter stack
-H:         ; / to pass data between words. depth 1: x = $ff.
+L = *+Depth ; \ push-down, x-indexed, split parameter
+H = L+Depth ; / stack to pass data between words.
+.res Depth*2
 K: .res 3 ; kernel scratch, interrupt routines only!
 W: .res 6 ; forth scratch i.e. for y-indexed pointers.
 ; - splitting prevents x-misalignment, and:
 ; - permits push/pop with a single dex/inx instruction.
 ; - user overflow wraps to free space at end of zeropage.
-; - shallow underflow damages scratch first:
+; - shallow underflow damages scratch first.
+
+; forth interpreter [f]:
+InPtr: .res 2 ; address of next unparsed character.
+InLen: .res 2 ; length of current input.
+; planned: Base, Here, Latest, Pending.
 
 ; global configuration [i]:
 Frames: .res 1 ; nmi count, for synching or delaying.
@@ -57,7 +112,7 @@ Irq:    .res 2 ; / to 0 first to update atomically.
 ; a degenerate draw queue eventually tallies Mutex to 128+,
 ; the draw interpreter abandons, nmi recovers [v0].
 
-; video driver [v]:  K VCmds
+; video driver [v]:
 OamPg: .res 1 ; or 0 to use DefaultOam.
 VCtrl: .res 1 ; \ shadow registers [v2] sent next draw.
 VMask: .res 1 ; | VCtrl.7 ignored: nmi is kept enabled.
@@ -77,62 +132,15 @@ CsrRow: .res 1 ; 0-253, except seam rows 30,31,62,63 etc
 ; last two columns are in overscan caution zone.
 ; TODO reconsider design, might fix CsrRow in 0-59 instead.
 
-; forth interpreter [f]:
-InPtr: .res 2 ; address of next unparsed character.
-InLen: .res 2 ; length of current input.
-; planned: Base, Here, Latest, Pending.
-
-; BUFFERS are all segmented to experiment with layout:
-; $0000-00ff - squeezed into zeropage.
-; $0100-01ff - partially overlapping the hardware stack.
-; $0200-07ff - free mainboard ram.
-; $6000-7fff - cart ram, carved from start of dict space.
-; see nes.ld for layout specifics.
-
-.segment "OAM"
-.align 256
-DefaultOam: .res 256 ; sprites data, at $200 conventionally.
-; move at runtime w/ OamPg to reuse this space.
-
-.segment "VCMDS"
-.align 256
-VCmds: .res 256 ; draw commands queue. encodings: [v1].
-
-.segment "KB"
-KWasUp:  .res 9 ; \ 72 bits arrays of scanned
-KIsDown: .res 9 ; | keystates, and 72 bits queue
-KPress:  .res 9 ; / of unhandled press events.
-; store previous scan inverted to interpret cleared memory
-; as all keys held, then released on first scan.
-
-.segment "TIB"
-TibCap = 63
-Tib: .res TibCap ; interpreter's terminal input buffer.
-
-; HARDWARE REGISTERS:
-; $2000-401f - for a quick ref: $ rg := -C1
-
-; CARTRIDGE MEMORY:
-; the word names list is disjoint from compiled code:
-;      $6000-ColdHere-1   above buffer reserves.    \
-;   ColdHere-Here-1       compiled code and data.   | ram
-;       Here-Latest-1     unused dictionary space.  |
-;     Latest-ColdLatest-1 \ contiguous names array  /
-; ColdLatest-End          / with pointers to code.  \
-;      End+1-$bfff        help, samples, etc data.  | rom
-;      $c000-$ffff        nes/forth kernel code.    /
-; runtime compiles code, data, and names into cartridge ram.
-; `find` scans names from ram Latest to rom End.
+; USER CODE COMPILED IN RAM.
 
 .segment "DICT"
+.align 256
 .import __DICT_LOAD__
-ColdHere   = __DICT_LOAD__ ; user code, see table above.
-ColdLatest = $8000         ; assembled names.
+ColdHere   = __DICT_LOAD__ ; code/data, growing upwards.
+ColdLatest = $8000         ; names, growing downwards.
 
-; alternate battery-backed prg-ram banks mapped to
-; $6000-7fff for user source long term storage. TODO
-
-.code
+.code ; ASSEMBLED IN ROM.
 
 ; [k] KB DRIVER ---------------------------------------------
 
