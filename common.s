@@ -73,18 +73,18 @@ TibCap = 63
 .macro ALIAS FLAGS, NAME, XT ; assemble NAMES rom entry.
     .pushseg         ; xt execution token = code address
     .segment "NAMES" ; nt name token = flags+len field address
-    .byte FLAGS | .strlen(NAME), NAME, <XT, >XT
+    .byte (FLAGS) | .strlen(NAME), NAME, <XT, >XT
     .popseg
 .endmacro
 ; eg: ALIAS 0, "FALSE", zero ; assembles to:
 ; .segment "NAMES"
 ;   .byte 5, "FALSE", <zero, >zero
 
-.macro DEF FLAGS, NAME, REST ; assemble NAME for next address.
-    .local XT
-    ALIAS FLAGS, NAME, XT
-XT:
-    REST
+.macro DEF FLAGS, NAME, IXN ; assemble NAME for next address.
+    .local @XT
+    ALIAS FLAGS, NAME, @XT
+@XT:
+    IXN
 .endmacro
 ; eg: DEF 0, "DROP", drop: _ inx, rts ; assembles to:
 ; .segment "NAMES"
