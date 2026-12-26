@@ -176,13 +176,13 @@ DEF 0, "LEX", lex: ; (-au) cut the next word from the buffer.
     _ ldy #0, clv ; throughout: y=0, v=end-of-buffer?
 @skip:
     _ jsr @chomp, bvs :+, bcc @skip
-:   _ jsr @push, bvs :+, ldy #0      ; ( aword ) [n0]
+:   _ jsr @push, ldy #0 ; ( aword ) [n0]
 @scan:
     _ jsr @chomp, bvs :+, bcs @scan
 :   _ jsr @push, jsr over, jmp minus ; ( aword ulen )
 
 ; [n0] tradeoff: `bvs zero` after `jsr @push` would save
-; ~160c/buffer at the cost of 2c/word. needs measuring TODO.
+; ~160c/buffer at the cost of 2c/word. needs measuring.
 
 @chomp: ; in: y=0 v.  out: v c InLen InPtr.
     ; if empty: set v and return.
