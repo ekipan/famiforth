@@ -28,7 +28,7 @@
 ;
 ; for memory map, refer to:
 ;   nes.s: nails down some details.
-;   nes.ld: linker script for segment specifics.
+;   sxrom.ld: linker script for segment specifics.
 
 ; shared nes<->forth interface.
 Depth = 32
