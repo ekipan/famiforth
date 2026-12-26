@@ -33,7 +33,7 @@
 ; shared nes<->forth interface.
 Depth = 32
 TibCap = 63
-.globalzp L, H, W, InPtr, InLen
+.globalzp L, H, W, InPtr, InLen, State
 .global Tib, panic, reset, page, cr, emit_a, key_a
 .global push_a, cold
 

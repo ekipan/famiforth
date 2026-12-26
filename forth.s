@@ -143,7 +143,11 @@ DEF 0, "-", minus: ; (nn-n) n3 = n1 - n2.
     _ lda H+1 x, sbc H+0 x, sta H+1 x
     _ inx, rts
 
-; -- LINE INPUT --
+; -- INPUT/OUTPUT --
+
+DEF 0, "TYPE", type: ; (au-) type a string. TODO
+    _ inx, jsr c_fetch
+    _ lda L x, inx, jmp emit_a
 
 DEF 0, "LINE", line: ; (-) fill input buffer.
     _ lda #<Tib, sta InPtr, lda #>Tib, sta InPtr+1
@@ -198,9 +202,56 @@ DEF 0, "LEX", lex: ; (-au) cut the next word from the buffer.
     _ lda InPtr, ldy InPtr+1, jsr push_ya
     _ bvs @rts, jmp one_minus ; unchomped address.
 
-; -- MAIN LOOP --
+; -- TEXT INTERPRETER --
 
-cold: ; stub main
-    jsr page ; clear bg and start nmi
+; notate name tokens with (m) since (n) is already taken for
+; signed numbers: ( aword ulen -- xt nt -1 | aword ulen 0 )
+find: ; (au-xm1/au0) find xt nt, or 0 if not found. TODO
+    jmp zero
+
+is_immediate: ; (m-f) TODO
+    _ inx, jmp zero
+
+DEF 0, "INTERPRET", interpret: ; (*-*) interpret one word.
+    _ jsr lex, jsr dup, jsr sense, beq @eol
+    _ jsr find, jsr sense, beq @not_in_dict
+    _ jsr is_immediate, jsr sense, bne @execute
+    _ lda State, bne compile_cm
+DEF 0, "EXECUTE", @execute: ; (*x-*) jump to code.
+    _ jsr pull, jmp (W)
+
+@eol:
+    _ inx ; ( end-of-buffer 0 ) drop
+    ; leave one item to check both overflow and underflow w/
+    ; the n flag. subtract interpreter's 3 slots used above.
+    _ cpx #$ff-(Depth-3), bcc @overflow ; TODO verify/debug
+    _ inx
+    _ lda #'o', jsr emit_a
+    _ lda #'k', jsr emit_a
+    _ jsr line, jmp interpret
+
+@overflow:
+    _ lda #'V', jsr emit_a, jmp abort
+
+@not_in_dict: ; TODO parse numbers.
+    _ lda #'D', jsr emit_a, jmp abort
+
+; -- INITIALIZATION --
+
+cold: ; entrypoint after hardware reset.
+    ; TODO give reset to forth, extract 'init' from hw side.
+    jsr page  ; clear bg and start nmi.
+DEF 0, "ABORT", abort: ; reset pstack then quit.
+    ldx #0
+DEF 0, "QUIT", quit: ; main: reset rstack, start interpreting.
+    _ lda #$fe, ldy #0
+:   _ sta $100 y, iny, bne :-
+    _ stx W, ldx $ff, txs, ldx W
+    _ jsr :+, jmp abort ; safety push in case user >r etc.
 :   jsr line
-    jmp :-
+:   _ jsr interpret, jmp :-
+
+; -- COMPILER --
+
+compile_cm:
+    _ inx, rts

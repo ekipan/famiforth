@@ -101,6 +101,7 @@ W: .res 6 ; forth scratch i.e. for y-indexed pointers.
 ; forth interpreter [f]:
 InPtr: .res 2 ; address of next unparsed character.
 InLen: .res 2 ; length of current input.
+State: .res 2 ; compile mode?
 ; planned: Base, Here, Latest, Pending.
 
 ; global configuration [i]:
@@ -544,7 +545,7 @@ reset: ; just powered on, turn off all the things:
     _ sta $400 x, sta $500 x, sta $600 x, sta $700 x
     _ inx, bne :-
 :   _ bit PPUSTATUS, bpl :- ; second frame.
-    _ jsr cold, jmp panic
+    _ jmp cold
 
 .segment "VECTORS"
 
