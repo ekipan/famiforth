@@ -30,11 +30,11 @@ o/.dir:
 	# Try "make help" next for some info.
 	mkdir -p o; touch o/.dir
 
-o/forth.o: common.s
-o/nes.o: common.s
+o/forth.o: defs.s
+o/nes.o: defs.s
 o/%.o: %.s o/.dir
 	$(CA65) -o $@ $(CAOPT)  $<
 
-NESIN = nes.ld o/forth.o o/nes.o o/font.o  ##
+NESIN = sxrom.ld o/forth.o o/nes.o o/font.o  ##
 o/ff.nes: $(NESIN) o/.dir  ## linked rom.
 	$(LD65) -o $@ $(LDOPT)  -C $(NESIN)

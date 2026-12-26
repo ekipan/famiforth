@@ -1,5 +1,5 @@
 
-.include "common.s" ; intro, globals, MACROS.
+.include "defs.s" ; intro, globals, MACROS.
 
 ; contents: [m] memory map [k] keyboard
 ;   [v] video [t] tty [i] interrupts
@@ -44,7 +44,7 @@ CSRam = 0 ; / save-ram: battery-backed.
 ;   $0100-01ff - partially overlapping the hardware stack.
 ;   $0200-07ff - free mainboard ram.
 ;   $6000-7fff - cart ram, carved from start of dict space.
-; see nes.ld for layout specifics.
+; see sxrom.ld for layout specifics.
 
 ; $2000-401f - HARDWARE REGISTERS
 ; for a quick ref: $ grep := -C1 *.s

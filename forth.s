@@ -1,5 +1,5 @@
 
-.include "common.s" ; intro, globals, DEF and _ macros.
+.include "defs.s" ; intro, globals, DEF and _ macros.
 
 ; -- STACK --
 
