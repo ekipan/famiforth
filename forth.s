@@ -3,7 +3,19 @@
 
 ; -- STACK --
 
-DEF 0, "-1" ; (-n) push -1 to parameter stack.
+sense: ; (n-) set z if top-of-stack was zero.
+    _ inx, lda L-1 x, ora H-1 x, rts
+
+pull2: ; (nn-) move values from parameter stack to scratch.
+    _ lda L x, sta W+2, lda H x, sta W+3, inx
+pull: ; (n-) move one value, but also leave in y:a.
+    _ lda L x, ldy H x, inx, sta W, sty W+1, rts
+
+; 6502 requires fixed zp addresses for indirect addressing.
+; tradeoff: could keep TOS always fixed. inx changes from
+; drop to nip and push_ya and friends get awkward.
+
+DEF 0, "-1" ; (-n) push -1 to stack.
 neg_one: _ lda #$ff
 push_na: _ ldy #$ff ; jump here for negative y:a value.
 push_ya: _ dex      ; open a slot on the stack.
@@ -17,48 +29,65 @@ put_a:  _ ldy #0, sta L x, sty H x, rts
 DEF 0, "1" ; (-n) push one.
 one:    _ lda #1, jmp push_a
 
+DEF 0, "DROP", drop: ; (p-) remove. TODO state-smart compile.
+    _ inx, rts
+
+DEF 0, "DUP", dup: ; (p-pp) duplicate.
+    _ lda L x, ldy H x, jmp push_ya
+
+DEF 0, "NIP", nip: ; (pq-q) remove under.
+    _ lda L x, ldy H x, inx, jmp put_ya
+
+DEF 0, "OVER", over: ; (pq-pqp) duplicate under.
+    _ lda L+1 x, ldy H+1 x, jmp push_ya
+
+DEF 0, "SWAP", swap: ; (pq-qp) rearrange.
+    _ lda L+0 x, ldy L+1 x, sty L+0 x, sta L+1 x
+    _ lda H+0 x, ldy H+1 x, sty H+0 x, sta H+1 x
+    rts
+
+DEF 0, "R>", r_from: ; (p~)(-p) rstack to pstack.
+    _ pla, sta W, pla, sta W+1        ; retaddr -> scratch.
+    _ dex, pla, sta L x, pla, sta H x ; tor -> tos.
+    _ jmp rts_thru_w                  ; adjust, return.
+
+DEF 0, ">R", to_r: ; (p-)(~p) pstack to rstack.
+    _ pla, sta W, pla, sta W+1
+    _ lda H x, pha, lda L x, pha, inx ; tos -> tor.
+    _ jmp rts_thru_w
+
 ; eg: _ jsr litc, .byte $12, ...
 DEF 0, "LITC", litc: ; (-c) fetch byte after caller.
-    ; pop return address into scratch.
     _ pla, sta W, pla, sta W+1
     ; open a pstack slot, fetch, clear high byte.
     _ dex, ldy #1, lda (W) y, sta L x, dey, sty H x
-    lda #2 ; one byte value, one byte automatic rts adjust.
-vector_plus_a:
-    ; adjust scratch vector to jump back to caller.
-    _ clc, adc W, sta W, bcc :+
-    inc W+1
-:   jmp (W)
+    _ inc W, bne :+, inc W+1 ; skip fetched value.
+rts_thru_w:
+:   _ inc W, bne :+, inc W+1 ; manually rts adjust,
+:   jmp (W) ; and vector back to caller.
 
 ; 6502 jsr instruction quirk leaves one less then the actual
 ; return address on the machine stack, needs adjusted.
 
 ; eg: _ jsr lit, .word $3456, ...
 DEF 0, "LIT", lit: ; (-n) fetch value after caller.
-    ; move return address to scratch
     _ pla, sta W, pla, sta W+1
-    _ dex ; open slot, then fetch two bytes:
+    _ dex
     _ ldy #1, lda (W) y, sta L x
     _ iny,    lda (W) y, sta H x
-    _ lda #3, jmp vector_plus_a
-    ; TODO measure lit/litc more common, inline tail.
-
-DEF 0, "OVER", over: ; (ab-aba) duplicate 2nd item.
-    dex
-    _ lda L+2 x, sta L+0 x, lda H+2 x, sta H+2 x
-    rts
+    ; W += 3: 2b value, 1b rts adjust.
+    _ clc, lda #3, adc W, sta W, bcc :+, inc W+1
+:   jmp (W)
 
 ; -- FETCH/STORE --
 
 DEF 0, "!", store: ; (na-) store n at address a.
-    ; pop addr into scratch:
-    _ lda L x, sta W, lda H x, sta W+1, inx
+    _ jsr pull ; move a to W.
     _ ldy #0, lda L x, sta (W) y ; store n.lo.
     _ iny,    lda H x, sta (W) y ; store n.hi.
     _ inx, rts ; drop n, return.
 
 DEF 0, "@", fetch: ; (a-n) fetch n from a.
-    ; move addr into scratch:
     _ lda L x, sta W, lda H x, sta W+1
     _ ldy #0, lda (W) y, sta L x ; fetch n.lo.
     _ iny,    lda (W) y, sta H x ; fetch n.hi.
